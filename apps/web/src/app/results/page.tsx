@@ -16,6 +16,7 @@ function ResultsContent() {
   const [jobMode, setJobMode] = useState<'mock' | 'live' | null>(null);
   const [jobIsSimulated, setJobIsSimulated] = useState<boolean>(false);
   const [results, setResults] = useState<RankedInviteResult[]>([]);
+  const [excludedResults, setExcludedResults] = useState<RankedInviteResult[]>([]);
   const [potentialLeads, setPotentialLeads] = useState<any[]>([]);
   const [excludedCount, setExcludedCount] = useState<number>(0);
   const [inactiveCount, setInactiveCount] = useState<number>(0);
@@ -75,9 +76,10 @@ function ResultsContent() {
         const qs = params.toString();
         if (qs) url += `?${qs}`;
 
-        const result = await apiFetch<{ results: RankedInviteResult[]; potentialLeads?: any[]; excludedCount?: number; inactiveCount?: number; activeStoredCount?: number }>(url);
+        const result = await apiFetch<{ results: RankedInviteResult[]; excludedResults?: RankedInviteResult[]; potentialLeads?: any[]; excludedCount?: number; inactiveCount?: number; activeStoredCount?: number }>(url);
         if (result.ok && result.data?.results) {
           setResults(result.data.results);
+          setExcludedResults(result.data.excludedResults || job?.excludedResults || []);
           setPotentialLeads(result.data.potentialLeads || []);
           setExcludedCount(result.data.excludedCount || 0);
           setInactiveCount(result.data.inactiveCount || 0);
@@ -85,6 +87,7 @@ function ResultsContent() {
           setErrorMessage(null);
         } else {
           setResults([]);
+          setExcludedResults([]);
           setPotentialLeads([]);
           setExcludedCount(0);
           setInactiveCount(0);
@@ -524,6 +527,83 @@ function ResultsContent() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Excluded Communities Section (Relevance Not Verified) */}
+      {(excludedResults.length > 0 || (job?.excludedResults && job.excludedResults.length > 0)) && (
+        <div className="space-y-4 pt-6 border-t border-slate-800">
+          <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-1">
+            <h3 className="text-sm font-bold text-amber-300 flex items-center space-x-2">
+              <span>⚠️ Other Communities (Relevance Not Verified)</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/30 font-mono">
+                {(excludedResults.length > 0 ? excludedResults : job.excludedResults).length}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              These communities were verified as active Discord servers, but were excluded because there was not sufficient credible evidence that they match the requested trading topic or language. They are displayed for reference only and are NOT confirmed matches.
+            </p>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-amber-500/20 bg-slate-900/30">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold">
+                <tr>
+                  <th className="py-3 px-4">Community / Server</th>
+                  <th className="py-3 px-4">Relevance Status</th>
+                  <th className="py-3 px-4">Language & Topics</th>
+                  <th className="py-3 px-4">Members</th>
+                  <th className="py-3 px-4 text-right">Invite Link</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {(excludedResults.length > 0 ? excludedResults : job.excludedResults).map((res: any, idx: number) => {
+                  const communityName = res.invite.community?.name || res.invite.code;
+                  const members = res.invite.community?.approximateMemberCount;
+
+                  return (
+                    <tr key={res.invite.code || idx} className="hover:bg-slate-800/20 transition">
+                      <td className="py-3 px-4 max-w-xs">
+                        <div className="font-semibold text-white truncate">{communityName}</div>
+                        {res.invite.community?.description && (
+                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {res.invite.community.description}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          Relevance Not Verified
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-slate-300">
+                          Lang: <span className="font-mono text-purple-400 uppercase">{res.detectedLanguage || 'UNKNOWN'}</span>
+                          {res.detectedTopics && res.detectedTopics.length > 0
+                            ? ` • Topics: ${res.detectedTopics.join(', ')}`
+                            : ''}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap text-slate-300 font-mono">
+                        {members ? members.toLocaleString() : 'Not exposed'}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap text-right">
+                        <a
+                          href={res.invite.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+                        >
+                          <span>Join Server</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

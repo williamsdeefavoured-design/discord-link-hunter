@@ -1,5 +1,6 @@
 import {
   CommunityMetadata,
+  CountryEvidence,
   DiscoveredInvite,
   identifySourcePlatform,
   RankedInviteResult,
@@ -177,6 +178,14 @@ export class InMemoryRepository implements LinkHunterRepository {
             description: 'Dedicated to Gold/XAUUSD price action and intraday trading.',
             approximateMemberCount: 8200,
             approximatePresenceCount: 1450,
+            countryEvidence: {
+              countryCode: 'US',
+              countryName: 'United States',
+              status: 'publicly_self_declared',
+              sourceUrl: 'https://goldtradershub.com/invite',
+              supportingEvidence: 'Live New York session gold scalping based in United States',
+              lastVerifiedAt: new Date().toISOString(),
+            },
           },
           lastVerifiedAt: new Date().toISOString(),
         },
@@ -205,6 +214,14 @@ export class InMemoryRepository implements LinkHunterRepository {
         },
         detectedTopics: ['xauusd', 'day_trading', 'technical_analysis'],
         detectedLanguage: 'en',
+        countryEvidence: {
+          countryCode: 'US',
+          countryName: 'United States',
+          status: 'publicly_self_declared',
+          sourceUrl: 'https://goldtradershub.com/invite',
+          supportingEvidence: 'Live New York session gold scalping based in United States',
+          lastVerifiedAt: new Date().toISOString(),
+        },
         isVerifiedFact: true,
         isSimulated: true,
       },
@@ -220,6 +237,14 @@ export class InMemoryRepository implements LinkHunterRepository {
             description: 'Live forex market analysis, webinars, and educational signals.',
             approximateMemberCount: 4520,
             approximatePresenceCount: 680,
+            countryEvidence: {
+              countryCode: 'GB',
+              countryName: 'United Kingdom',
+              status: 'verified',
+              sourceUrl: 'https://tradingdirectory.co.uk/forex-traders-club',
+              supportingEvidence: 'Authoritative ccTLD domain: tradingdirectory.co.uk',
+              lastVerifiedAt: new Date().toISOString(),
+            },
           },
           lastVerifiedAt: new Date().toISOString(),
         },
@@ -228,8 +253,8 @@ export class InMemoryRepository implements LinkHunterRepository {
             rawUrl: 'https://discord.gg/fx-elite-club',
             code: 'fx-elite-club',
             canonicalUrl: 'https://discord.gg/fx-elite-club',
-            sourceUrl: 'https://tradingdirectory.org/forex-traders-club',
-            sourceDomain: 'tradingdirectory.org',
+            sourceUrl: 'https://tradingdirectory.co.uk/forex-traders-club',
+            sourceDomain: 'tradingdirectory.co.uk',
             provider: 'mock',
             discoveredAt: new Date().toISOString(),
             contextSnippet: 'Join premier FX trading community https://discord.gg/fx-elite-club with 4500 active traders',
@@ -248,6 +273,14 @@ export class InMemoryRepository implements LinkHunterRepository {
         },
         detectedTopics: ['forex', 'education'],
         detectedLanguage: 'en',
+        countryEvidence: {
+          countryCode: 'GB',
+          countryName: 'United Kingdom',
+          status: 'verified',
+          sourceUrl: 'https://tradingdirectory.co.uk/forex-traders-club',
+          supportingEvidence: 'Authoritative ccTLD domain: tradingdirectory.co.uk',
+          lastVerifiedAt: new Date().toISOString(),
+        },
         isVerifiedFact: true,
         isSimulated: true,
       },
@@ -263,6 +296,13 @@ export class InMemoryRepository implements LinkHunterRepository {
             description: 'مجتمع تعليمي مجاني للتحليل الفني وتداول الذهب.',
             approximateMemberCount: 3100,
             approximatePresenceCount: 420,
+            countryEvidence: {
+              countryCode: null,
+              countryName: null,
+              status: 'unknown',
+              supportingEvidence: 'No geographic origin declared or authoritative domain identified',
+              lastVerifiedAt: new Date().toISOString(),
+            },
           },
           lastVerifiedAt: new Date().toISOString(),
         },
@@ -291,6 +331,13 @@ export class InMemoryRepository implements LinkHunterRepository {
         },
         detectedTopics: ['xauusd', 'technical_analysis', 'education'],
         detectedLanguage: 'ar',
+        countryEvidence: {
+          countryCode: null,
+          countryName: null,
+          status: 'unknown',
+          supportingEvidence: 'No geographic origin declared or authoritative domain identified',
+          lastVerifiedAt: new Date().toISOString(),
+        },
         isVerifiedFact: true,
         isSimulated: true,
       },
@@ -304,6 +351,7 @@ export class InMemoryRepository implements LinkHunterRepository {
       params: {
         topics: ['forex', 'xauusd'],
         languages: ['en', 'ar'],
+        country: 'all',
         limit: 10,
         depth: 1,
       },
@@ -364,6 +412,8 @@ export class PostgresRepository implements LinkHunterRepository {
         estimatedCredits: job.estimatedCredits ?? 0,
         dryRunExplanation: job.dryRunExplanation ?? null,
         languageFilterNotice: job.languageFilterNotice ?? null,
+        country: job.params.country ?? null,
+        countryFilterNotice: job.countryFilterNotice ?? null,
         createdAt: new Date(job.createdAt),
         startedAt: job.startedAt ? new Date(job.startedAt) : null,
         completedAt: job.completedAt ? new Date(job.completedAt) : null,
@@ -379,6 +429,8 @@ export class PostgresRepository implements LinkHunterRepository {
           estimatedCredits: job.estimatedCredits ?? 0,
           dryRunExplanation: job.dryRunExplanation ?? null,
           languageFilterNotice: job.languageFilterNotice ?? null,
+          country: job.params.country ?? null,
+          countryFilterNotice: job.countryFilterNotice ?? null,
           startedAt: job.startedAt ? new Date(job.startedAt) : null,
           completedAt: job.completedAt ? new Date(job.completedAt) : null,
         },
@@ -479,6 +531,7 @@ export class PostgresRepository implements LinkHunterRepository {
       params: {
         topics: (r.topics as any) || [],
         languages: (r.languages as any) || [],
+        country: r.country ?? undefined,
         limit: r.searchLimit,
         depth: r.depth,
         dryRun: r.status === 'dry_run_plan' || Boolean(r.plannedQueries),
@@ -487,6 +540,7 @@ export class PostgresRepository implements LinkHunterRepository {
       status: r.status as any,
       progress: r.progress as any,
       results,
+      excludedResults: (r.progress as any)?.excludedResults ?? [],
       errorDetails: r.errorDetails ?? undefined,
       isSimulated: r.isSimulated ?? false,
       plannedQueries: (r.plannedQueries as any) ?? undefined,
@@ -494,6 +548,7 @@ export class PostgresRepository implements LinkHunterRepository {
       estimatedCredits: r.estimatedCredits ?? undefined,
       dryRunExplanation: r.dryRunExplanation ?? undefined,
       languageFilterNotice: r.languageFilterNotice ?? undefined,
+      countryFilterNotice: r.countryFilterNotice ?? undefined,
       createdAt: r.createdAt.toISOString(),
       startedAt: r.startedAt?.toISOString() ?? null,
       completedAt: r.completedAt?.toISOString() ?? null,
@@ -516,6 +571,7 @@ export class PostgresRepository implements LinkHunterRepository {
       params: {
         topics: (r.topics as any) || [],
         languages: (r.languages as any) || [],
+        country: r.country ?? undefined,
         limit: r.searchLimit,
         depth: r.depth,
         dryRun: r.status === 'dry_run_plan' || Boolean(r.plannedQueries),
@@ -531,6 +587,7 @@ export class PostgresRepository implements LinkHunterRepository {
       estimatedCredits: r.estimatedCredits ?? undefined,
       dryRunExplanation: r.dryRunExplanation ?? undefined,
       languageFilterNotice: r.languageFilterNotice ?? undefined,
+      countryFilterNotice: r.countryFilterNotice ?? undefined,
       createdAt: r.createdAt.toISOString(),
       startedAt: r.startedAt?.toISOString() ?? null,
       completedAt: r.completedAt?.toISOString() ?? null,
@@ -542,6 +599,7 @@ export class PostgresRepository implements LinkHunterRepository {
     if (!db) return;
 
     for (const res of results) {
+      const cEvidence = res.countryEvidence || res.invite.community?.countryEvidence;
       if (res.invite.community) {
         await db
           .insert(schema.communities)
@@ -556,6 +614,12 @@ export class PostgresRepository implements LinkHunterRepository {
             icon: res.invite.community.icon ?? null,
             banner: res.invite.community.banner ?? null,
             splash: res.invite.community.splash ?? null,
+            countryCode: cEvidence?.countryCode ?? null,
+            countryName: cEvidence?.countryName ?? null,
+            countryEvidenceStatus: cEvidence?.status ?? 'unknown',
+            countrySourceUrl: cEvidence?.sourceUrl ?? null,
+            countrySupportingEvidence: cEvidence?.supportingEvidence ?? null,
+            countryVerifiedAt: cEvidence?.lastVerifiedAt ? new Date(cEvidence.lastVerifiedAt) : null,
             updatedAt: new Date(),
           })
           .onConflictDoUpdate({
@@ -565,6 +629,12 @@ export class PostgresRepository implements LinkHunterRepository {
               description: res.invite.community.description ?? null,
               memberCount: res.invite.community.approximateMemberCount ?? null,
               presenceCount: res.invite.community.approximatePresenceCount ?? null,
+              countryCode: cEvidence?.countryCode ?? null,
+              countryName: cEvidence?.countryName ?? null,
+              countryEvidenceStatus: cEvidence?.status ?? 'unknown',
+              countrySourceUrl: cEvidence?.sourceUrl ?? null,
+              countrySupportingEvidence: cEvidence?.supportingEvidence ?? null,
+              countryVerifiedAt: cEvidence?.lastVerifiedAt ? new Date(cEvidence.lastVerifiedAt) : null,
               updatedAt: new Date(),
             },
           });
@@ -604,6 +674,11 @@ export class PostgresRepository implements LinkHunterRepository {
           scoreBreakdown: res.scoreBreakdown,
           detectedTopics: res.detectedTopics,
           detectedLanguage: res.detectedLanguage,
+          countryCode: cEvidence?.countryCode ?? null,
+          countryName: cEvidence?.countryName ?? null,
+          countryEvidenceStatus: cEvidence?.status ?? 'unknown',
+          countrySourceUrl: cEvidence?.sourceUrl ?? null,
+          countrySupportingEvidence: cEvidence?.supportingEvidence ?? null,
         })
         .onConflictDoNothing();
 
@@ -698,37 +773,53 @@ export class PostgresRepository implements LinkHunterRepository {
       sourcesByCode.set(sr.inviteCode, list);
     }
 
-    return rows.map(({ result, invite, community }) => ({
-      invite: {
-        code: invite.code,
-        canonicalUrl: invite.canonicalUrl,
-        status: invite.status as any,
-        statusReason: invite.statusReason ?? undefined,
-        community: community
-          ? {
-              id: community.id,
-              name: community.name,
-              description: community.description ?? null,
-              approximateMemberCount: community.memberCount ?? null,
-              approximatePresenceCount: community.presenceCount ?? null,
-              icon: community.icon ?? null,
-              banner: community.banner ?? null,
-              splash: community.splash ?? null,
-            }
-          : null,
-        channelId: invite.channelId ?? null,
-        channelName: invite.channelName ?? null,
-        inviterUsername: invite.inviterUsername ?? null,
-        expiresAt: invite.expiresAt?.toISOString() ?? null,
-        lastVerifiedAt: invite.lastCheckedAt.toISOString(),
-      },
-      sources: sourcesByCode.get(invite.code) || [],
-      score: result.score,
-      scoreBreakdown: result.scoreBreakdown as any,
-      detectedTopics: (result.detectedTopics as any) || [],
-      detectedLanguage: (result.detectedLanguage as any) || 'en',
-      isVerifiedFact: invite.status === 'valid',
-    })).sort(compareRankedResults);
+    return rows.map(({ result, invite, community }) => {
+      const countryCode = result.countryCode || community?.countryCode || null;
+      const countryName = result.countryName || community?.countryName || null;
+      const status = (result.countryEvidenceStatus || community?.countryEvidenceStatus || 'unknown') as any;
+      const countryEvidence: CountryEvidence = {
+        countryCode,
+        countryName,
+        status,
+        sourceUrl: result.countrySourceUrl || community?.countrySourceUrl || null,
+        supportingEvidence: result.countrySupportingEvidence || community?.countrySupportingEvidence || null,
+        lastVerifiedAt: (community?.countryVerifiedAt ? community.countryVerifiedAt.toISOString() : undefined) || invite.lastCheckedAt.toISOString(),
+      };
+
+      return {
+        invite: {
+          code: invite.code,
+          canonicalUrl: invite.canonicalUrl,
+          status: invite.status as any,
+          statusReason: invite.statusReason ?? undefined,
+          community: community
+            ? {
+                id: community.id,
+                name: community.name,
+                description: community.description ?? null,
+                approximateMemberCount: community.memberCount ?? null,
+                approximatePresenceCount: community.presenceCount ?? null,
+                icon: community.icon ?? null,
+                banner: community.banner ?? null,
+                splash: community.splash ?? null,
+                countryEvidence,
+              }
+            : null,
+          channelId: invite.channelId ?? null,
+          channelName: invite.channelName ?? null,
+          inviterUsername: invite.inviterUsername ?? null,
+          expiresAt: invite.expiresAt?.toISOString() ?? null,
+          lastVerifiedAt: invite.lastCheckedAt.toISOString(),
+        },
+        sources: sourcesByCode.get(invite.code) || [],
+        score: result.score,
+        scoreBreakdown: result.scoreBreakdown as any,
+        detectedTopics: (result.detectedTopics as any) || [],
+        detectedLanguage: (result.detectedLanguage as any) || 'en',
+        countryEvidence,
+        isVerifiedFact: invite.status === 'valid',
+      };
+    }).sort(compareRankedResults);
   }
 
   async recordProviderUsage(provider: string, count: number, credits = 0, error?: string): Promise<void> {

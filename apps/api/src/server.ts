@@ -12,6 +12,7 @@ import {
   canonicalizeDiscordInvite,
   compareRankedResults,
   DEFAULT_RESEARCH_SOURCES,
+  getSelectableCountries,
   LanguageCode,
   SUPPORTED_LANGUAGES,
   TradingTopic,
@@ -59,7 +60,7 @@ export function buildServer(
   app.addHook('onRequest', async (req, reply) => {
     // Public endpoints
     const url = req.url.split('?')[0];
-    if (url === '/health' || url === '/api/sources' || req.method === 'OPTIONS') {
+    if (url === '/health' || url === '/api/sources' || url === '/api/countries' || req.method === 'OPTIONS') {
       return;
     }
 
@@ -128,6 +129,7 @@ export function buildServer(
   const CreateJobSchema = z.object({
     topics: z.array(z.enum(TRADING_TOPICS)).default(['forex', 'xauusd']),
     languages: z.array(z.enum(SUPPORTED_LANGUAGES)).default(['en']),
+    country: z.string().optional(),
     limit: z.number().int().min(1).max(50).default(10),
     depth: z.number().int().min(1).max(2).default(1),
     minMembers: z.number().int().optional(),
@@ -282,6 +284,11 @@ export function buildServer(
     return { sources: DEFAULT_RESEARCH_SOURCES };
   });
 
+  // Get selectable non-African countries
+  app.get('/api/countries', async () => {
+    return { countries: getSelectableCountries() };
+  });
+
   // Get job results with filtering
   app.get('/api/results/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -290,6 +297,7 @@ export function buildServer(
       status?: string;
       topic?: string;
       language?: string;
+      country?: string;
       platform?: string;
     };
 
@@ -320,6 +328,18 @@ export function buildServer(
 
     if (query.language) {
       results = results.filter((r) => r.detectedLanguage === query.language);
+    }
+
+    if (query.country && query.country !== 'all') {
+      const targetCountry = query.country.toUpperCase();
+      results = results.filter((r) => {
+        const evidence = r.countryEvidence || r.invite.community?.countryEvidence;
+        return (
+          evidence &&
+          evidence.countryCode?.toUpperCase() === targetCountry &&
+          evidence.status !== 'unknown'
+        );
+      });
     }
 
     if (query.platform && query.platform !== 'all') {
@@ -353,6 +373,7 @@ export function buildServer(
       inactiveCount,
       activeStoredCount,
       results,
+      excludedResults: job?.excludedResults || [],
       potentialLeads,
     };
   });
@@ -373,19 +394,28 @@ export function buildServer(
         'Server Name',
         'Members',
         'Language',
+        'Country Code',
+        'Country Name',
+        'Country Status',
         'Topics',
         'Verified Date',
       ];
-      const rows = results.map((r) => [
-        r.score,
-        `"${r.invite.canonicalUrl}"`,
-        `"${r.invite.status}"`,
-        `"${(r.invite.community?.name || '').replace(/"/g, '""')}"`,
-        r.invite.community?.approximateMemberCount || 0,
-        `"${r.detectedLanguage}"`,
-        `"${r.detectedTopics.join(', ')}"`,
-        `"${r.invite.lastVerifiedAt}"`,
-      ]);
+      const rows = results.map((r) => {
+        const cEv = r.countryEvidence || r.invite.community?.countryEvidence;
+        return [
+          r.score,
+          `"${r.invite.canonicalUrl}"`,
+          `"${r.invite.status}"`,
+          `"${(r.invite.community?.name || '').replace(/"/g, '""')}"`,
+          r.invite.community?.approximateMemberCount || 0,
+          `"${r.detectedLanguage}"`,
+          `"${cEv?.countryCode || ''}"`,
+          `"${(cEv?.countryName || '').replace(/"/g, '""')}"`,
+          `"${cEv?.status || 'unknown'}"`,
+          `"${r.detectedTopics.join(', ')}"`,
+          `"${r.invite.lastVerifiedAt}"`,
+        ];
+      });
 
       const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
 

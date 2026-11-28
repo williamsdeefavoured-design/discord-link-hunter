@@ -155,6 +155,7 @@ export class JobQueueManager {
       // Execute search orchestration
       const {
         results,
+        excludedResults,
         progress,
         potentialLeads,
         dryRun,
@@ -163,6 +164,7 @@ export class JobQueueManager {
         estimatedCredits,
         dryRunExplanation,
         languageFilterNotice,
+        countryFilterNotice,
         providerUsage,
       } = await orchestrator.executeJob(job.params, async (currentProgress) => {
         await this.repo.updateJobProgress(jobId, currentProgress, 'running');
@@ -190,6 +192,7 @@ export class JobQueueManager {
       }
 
       job.languageFilterNotice = languageFilterNotice;
+      job.countryFilterNotice = countryFilterNotice;
 
       // Determine final status
       let finalStatus: SearchJob['status'] = 'completed';
@@ -215,8 +218,12 @@ export class JobQueueManager {
       }
 
       job.status = finalStatus;
-      job.progress = progress;
+      job.progress = {
+        ...progress,
+        excludedResults: excludedResults || [],
+      };
       job.results = results;
+      job.excludedResults = excludedResults || [];
       job.potentialLeads = potentialLeads;
       job.completedAt = new Date().toISOString();
 

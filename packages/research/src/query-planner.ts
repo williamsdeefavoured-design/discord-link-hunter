@@ -1,5 +1,6 @@
 import {
   getDefaultSourceRegistry,
+  getCountryName,
   getSynonymsForTopic,
   LanguageCode,
   ResearchSourceConfig,
@@ -31,6 +32,7 @@ export class QueryPlanner {
     const languages = params.languages.length > 0 ? params.languages : (['en'] as LanguageCode[]);
     const targetPlatforms =
       params.targetPlatforms && params.targetPlatforms.length > 0 ? params.targetPlatforms : undefined;
+    const countryName = params.country && params.country !== 'all' ? getCountryName(params.country) : null;
 
     // Get active sources to consider
     const activeSources = this.sourceRegistry.getActiveSources(targetPlatforms);
@@ -106,7 +108,7 @@ export class QueryPlanner {
               ? '"discord.gg/"'
               : '"discord"';
             const query = target.operator === null
-              ? `"${synonym}" ${discordTerm}`
+              ? (countryName ? `"${synonym}" "${countryName}" ${discordTerm}` : `"${synonym}" ${discordTerm}`)
               : `${target.operator} "${synonym}" ${discordTerm}`;
             if (seenQueries.has(query)) continue;
             seenQueries.add(query);

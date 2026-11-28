@@ -11,6 +11,7 @@ import {
   verifyDiscordInvite,
   detectTopicsFromText,
   detectLanguageEvidence,
+  getCountryName,
 } from '@discord-link-hunter/core';
 import { QueryPlanner } from './query-planner.js';
 import { QueryPlanItem, SearchProvider } from './types.js';
@@ -26,6 +27,7 @@ export interface SearchOrchestratorOptions {
 
 export interface OrchestrationResult {
   results: RankedInviteResult[];
+  excludedResults?: RankedInviteResult[];
   progress: SearchJobProgress;
   potentialLeads?: PotentialCommunityLead[];
   dryRun?: boolean;
@@ -34,6 +36,7 @@ export interface OrchestrationResult {
   estimatedCredits?: number;
   dryRunExplanation?: string;
   languageFilterNotice?: string;
+  countryFilterNotice?: string;
   providerUsage?: Record<string, number>;
 }
 
@@ -360,9 +363,22 @@ export class SearchOrchestrator {
       if (onProgress) onProgress({ ...progress });
     }
 
-    // Rank verified results with strict language relevance
-    const ranked = rankInviteResults(verifiedList, params.topics, params.languages);
+    // Rank all verified results without strict filter to preserve full scored & deduplicated set
+    const allRanked = rankInviteResults(verifiedList, params.topics, params.languages, {
+      strictFilter: false,
+      country: params.country,
+    });
+
+    // Rank verified results with strict language and country relevance
+    const ranked = rankInviteResults(verifiedList, params.topics, params.languages, {
+      country: params.country,
+    });
     for (const r of ranked) {
+      if (this.isSimulated) {
+        r.isSimulated = true;
+      }
+    }
+    for (const r of allRanked) {
       if (this.isSimulated) {
         r.isSimulated = true;
       }
@@ -370,9 +386,17 @@ export class SearchOrchestrator {
 
     const finalResults = ranked.slice(0, params.limit);
 
+    // Identify excluded communities: valid communities that did not qualify under strict criteria
+    const matchingCodes = new Set(ranked.map((r) => r.invite.code));
+    const excludedResults = allRanked.filter(
+      (r) => r.invite.status === 'valid' && !matchingCodes.has(r.invite.code)
+    );
+
     let languageFilterNotice: string | undefined;
+    let countryFilterNotice: string | undefined;
     const hasTopics = Boolean(params.topics && params.topics.length > 0);
     const hasLanguages = Boolean(params.languages && params.languages.length > 0);
+    const hasCountry = Boolean(params.country && params.country !== 'all');
 
     if (hasTopics || hasLanguages) {
       const validVerifiedCount = verifiedList.filter((v) => v.invite.status === 'valid').length;
@@ -396,11 +420,29 @@ export class SearchOrchestrator {
       }
     }
 
+    if (hasCountry) {
+      const countryCode = params.country!.toUpperCase();
+      const countryName = getCountryName(countryCode) || countryCode;
+      const validVerifiedCount = verifiedList.filter((v) => v.invite.status === 'valid').length;
+      const validMatchingCount = finalResults.filter((r) => r.invite.status === 'valid').length;
+      const totalEligibleValidCount = ranked.filter((r) => r.invite.status === 'valid').length;
+      const countryExcludedCount = Math.max(0, validVerifiedCount - totalEligibleValidCount);
+      progress.countryFilteredOutCount = countryExcludedCount;
+
+      if (finalResults.length === 0) {
+        countryFilterNotice = `Strict country filter active [Country: ${countryName} (${countryCode})]: No communities qualified with verified or publicly self-declared evidence for this country. ${countryExcludedCount} verified communities were excluded because their country is unknown or associated with another country.`;
+      } else if (finalResults.length < params.limit && countryExcludedCount > 0) {
+        countryFilterNotice = `Strict country filter active [Country: ${countryName} (${countryCode})]: Found ${validMatchingCount} active matching communities. ${countryExcludedCount} verified communities were excluded because their country is unknown or associated with another country.`;
+      }
+    }
+
     return {
       results: finalResults,
+      excludedResults,
       progress,
       potentialLeads,
       languageFilterNotice,
+      countryFilterNotice,
       providerUsage,
     };
   }

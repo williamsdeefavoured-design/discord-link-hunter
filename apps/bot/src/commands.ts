@@ -12,6 +12,7 @@ import {
 import { getConfig } from '@discord-link-hunter/config';
 import {
   canonicalizeDiscordInvite,
+  isAfricanCountry,
   LanguageCode,
   RankedInviteResult,
   SearchJob,
@@ -28,10 +29,17 @@ export function buildResultsPageEmbed(
   page: number,
   totalPages: number,
   job?: SearchJob | null,
-  excludedCount?: number
+  excludedCount?: number,
+  excludedResults?: RankedInviteResult[]
 ): EmbedBuilder {
+  const verifiedResults = results;
+  const otherResults = excludedResults ?? job?.excludedResults ?? [];
+  const totalVerified = verifiedResults.length;
+  const totalOther = otherResults.length;
+  const combinedTotal = totalVerified + totalOther;
+
   const startIndex = (page - 1) * 5;
-  const pageResults = results.slice(startIndex, startIndex + 5);
+  const endIndex = Math.min(startIndex + 5, combinedTotal);
 
   const title = job?.params?.topics?.length
     ? `🎯 Hunt Results: ${job.params.topics.join(', ').toUpperCase()} (${(job.params.languages || ['en']).join(', ').toUpperCase()})`
@@ -39,14 +47,20 @@ export function buildResultsPageEmbed(
 
   let description =
     `Job ID: \`${jobId}\`\n` +
-    `Found **${results.length}** ranked communities (showing page ${page} of ${totalPages}).`;
+    `Found **${totalVerified}** active matching communities` +
+    (totalOther > 0 ? ` and **${totalOther}** other verified communities` : '') +
+    ` (showing page ${page} of ${totalPages}).`;
 
-  if (excludedCount && excludedCount > 0) {
+  if (excludedCount && excludedCount > 0 && totalOther === 0) {
     description += `\n⚠️ *${excludedCount} invalid or expired invitation${excludedCount > 1 ? 's were' : ' was'} excluded from recommendations.*`;
   }
 
   if (job?.languageFilterNotice) {
     description += `\n⚠️ *${job.languageFilterNotice}*`;
+  }
+
+  if (job?.countryFilterNotice) {
+    description += `\n🌍 *${job.countryFilterNotice}*`;
   }
 
   const trimForEmbed = (value: string, length: number) => value.length <= length ? value : value.slice(0, length - 1) + '…';
@@ -59,30 +73,77 @@ export function buildResultsPageEmbed(
     })
     .setTimestamp();
 
-  pageResults.forEach((res, i) => {
-    const rank = startIndex + i + 1;
-    const serverName = res.invite.community?.name || res.invite.code;
-    const members = res.invite.community?.approximateMemberCount
-      ? ` (${res.invite.community.approximateMemberCount.toLocaleString()} members)`
-      : '';
-    const link = `[${serverName}](${res.invite.canonicalUrl})`;
-    const explanations =
-      res.scoreBreakdown?.explanations?.slice(0, 2).join(' • ') ||
-      'Verified invitation';
+  let hasAddedOtherSectionHeader = false;
 
-    const sourcePlatforms = Array.from(
-      new Set(res.sources?.map((s) => s.sourcePlatformName || s.sourcePlatform).filter(Boolean))
-    );
-    const sourcesText = sourcePlatforms.length > 0 ? ` | Via: \`${sourcePlatforms.join(', ')}\`` : '';
+  for (let idx = startIndex; idx < endIndex; idx++) {
+    if (idx < totalVerified) {
+      const res = verifiedResults[idx];
+      const rank = idx + 1;
+      const serverName = res.invite.community?.name || res.invite.code;
+      const members = res.invite.community?.approximateMemberCount
+        ? ` (${res.invite.community.approximateMemberCount.toLocaleString()} members)`
+        : '';
+      const link = `[${serverName}](${res.invite.canonicalUrl})`;
+      const explanations =
+        res.scoreBreakdown?.explanations?.slice(0, 2).join(' • ') ||
+        'Verified invitation';
 
-    embed.addFields({
-      name: trimForEmbed(`#${rank} • Score ${res.score}/100: ${serverName}`, 256),
-      value:
-        `${link}${members}\n` +
-        `Status: \`${res.invite.status}\` | Lang: \`${res.detectedLanguage}\`${sourcesText}\n` +
-        trimForEmbed(`*${explanations}*`, 900),
-    });
-  });
+      const sourcePlatforms = Array.from(
+        new Set(res.sources?.map((s) => s.sourcePlatformName || s.sourcePlatform).filter(Boolean))
+      );
+      const sourcesText = sourcePlatforms.length > 0 ? ` | Via: \`${sourcePlatforms.join(', ')}\`` : '';
+      const countryEv = res.countryEvidence || res.invite.community?.countryEvidence;
+      const countryText = countryEv?.countryCode
+        ? ` | Country: \`${countryEv.countryCode}\` (${countryEv.status === 'verified' ? 'Verified' : 'Declared'})`
+        : '';
+
+      embed.addFields({
+        name: trimForEmbed(`#${rank} • Score ${res.score}/100: ${serverName}`, 256),
+        value:
+          `${link}${members}\n` +
+          `Status: \`${res.invite.status}\` | Lang: \`${res.detectedLanguage}\`${countryText}${sourcesText}\n` +
+          trimForEmbed(`*${explanations}*`, 900),
+      });
+    } else {
+      const otherIdx = idx - totalVerified;
+      const res = otherResults[otherIdx];
+
+      if (!hasAddedOtherSectionHeader) {
+        hasAddedOtherSectionHeader = true;
+        embed.addFields({
+          name: '⚠️ Other Communities (Relevance Not Verified)',
+          value:
+            '*These communities were verified as active Discord servers, but were excluded because there was not sufficient credible evidence that they match the requested trading topic or language. Visible for reference only (not verified matches).*',
+        });
+      }
+
+      const serverName = res.invite.community?.name || res.invite.code;
+      const members = res.invite.community?.approximateMemberCount
+        ? ` (${res.invite.community.approximateMemberCount.toLocaleString()} members)`
+        : '';
+      const link = `[${serverName}](${res.invite.canonicalUrl})`;
+      const explanations =
+        res.scoreBreakdown?.explanations?.slice(0, 2).join(' • ') ||
+        'Active community with unverified topic/language relevance';
+
+      const sourcePlatforms = Array.from(
+        new Set(res.sources?.map((s) => s.sourcePlatformName || s.sourcePlatform).filter(Boolean))
+      );
+      const sourcesText = sourcePlatforms.length > 0 ? ` | Via: \`${sourcePlatforms.join(', ')}\`` : '';
+      const countryEv = res.countryEvidence || res.invite.community?.countryEvidence;
+      const countryText = countryEv?.countryCode
+        ? ` | Country: \`${countryEv.countryCode}\` (${countryEv.status === 'verified' ? 'Verified' : 'Declared'})`
+        : '';
+
+      embed.addFields({
+        name: trimForEmbed(`⚠️ Other Community #${otherIdx + 1} • Score ${res.score}/100: ${serverName} (Relevance Not Verified)`, 256),
+        value:
+          `${link}${members}\n` +
+          `Status: \`${res.invite.status}\` | Lang: \`${res.detectedLanguage}\`${countryText}${sourcesText}\n` +
+          trimForEmbed(`*${explanations}*`, 900),
+      });
+    }
+  }
 
   return embed;
 }
@@ -162,8 +223,9 @@ export async function handleButtonInteraction(
     const repo = getRepository();
     const job = await repo.getJob(jobId);
     const allResults = job?.results || [];
+    const allExcluded = job?.excludedResults || [];
 
-    if (!job && (!allResults || allResults.length === 0)) {
+    if (!job && allResults.length === 0 && allExcluded.length === 0) {
       await interaction.followUp({
         content: `❌ Search job \`${jobId}\` was not found.`,
         ephemeral: true,
@@ -171,7 +233,7 @@ export async function handleButtonInteraction(
       return;
     }
 
-    if (!allResults || allResults.length === 0) {
+    if (allResults.length === 0 && allExcluded.length === 0) {
       await interaction.followUp({
         content: `❌ No results stored for job \`${jobId}\`.`,
         ephemeral: true,
@@ -181,19 +243,23 @@ export async function handleButtonInteraction(
 
     // Filter results according to active status filter
     let displayResults = allResults;
+    let displayExcluded = allExcluded;
     let excludedCount = 0;
     if (statusFilter === 'valid') {
       displayResults = allResults.filter((r) => r.invite.status === 'valid');
+      displayExcluded = allExcluded.filter((r) => r.invite.status === 'valid');
       excludedCount = allResults.length - displayResults.length;
     } else if (statusFilter === 'expired_or_revoked') {
       displayResults = allResults.filter((r) => r.invite.status !== 'valid');
+      displayExcluded = allExcluded.filter((r) => r.invite.status !== 'valid');
       excludedCount = allResults.length - displayResults.length;
     }
 
-    const totalPages = Math.ceil(displayResults.length / 5) || 1;
+    const totalCount = displayResults.length + displayExcluded.length;
+    const totalPages = Math.ceil(totalCount / 5) || 1;
     const page = Math.max(1, Math.min(targetPage, totalPages));
 
-    const embed = buildResultsPageEmbed(jobId, displayResults, page, totalPages, job, excludedCount);
+    const embed = buildResultsPageEmbed(jobId, displayResults, page, totalPages, job, excludedCount, displayExcluded);
     const row = buildPaginationRow(jobId, page, totalPages, authorId, statusFilter);
 
     // After deferUpdate(), update the message via editReply()
@@ -257,6 +323,12 @@ export const slashCommands = [
       opt
         .setName('limit')
         .setDescription('Max number of invites to find (1-20)')
+        .setRequired(false)
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName('country')
+        .setDescription('Country focus ISO alpha-2 code (e.g. US, GB, ES, DE) - African countries excluded')
         .setRequired(false)
     ),
 
@@ -494,6 +566,16 @@ export async function handleInteraction(
       Math.min(interaction.options.getInteger('limit') || 5, 20)
     );
 
+    const countryParam = interaction.options.getString('country')?.trim().toUpperCase();
+    if (countryParam && countryParam !== 'ALL') {
+      if (isAfricanCountry(countryParam)) {
+        await interaction.editReply({
+          content: `❌ Country \`${countryParam}\` is in Africa and is excluded from this project.`,
+        });
+        return;
+      }
+    }
+
     const depth = commandName === 'deepsearch' ? 2 : 1;
 
     // User-facing searches are always Live; test fixtures remain in Vitest.
@@ -504,6 +586,7 @@ export async function handleInteraction(
       {
         topics: [topic],
         languages: [language],
+        country: countryParam && countryParam !== 'ALL' ? countryParam : undefined,
         limit,
         depth,
       },
@@ -512,10 +595,11 @@ export async function handleInteraction(
     );
 
     // Initial response
+    const countryLine = countryParam && countryParam !== 'ALL' ? ` | Country: \`${countryParam}\`` : '';
     await interaction.editReply({
       content:
         `🔍 **Discovery Job Queued** (\`${job.id}\`)\n` +
-        `Topic: \`${topic}\` | Language: \`${language}\` | ` +
+        `Topic: \`${topic}\` | Language: \`${language}\`${countryLine} | ` +
         `Limit: \`${limit}\` | Depth: \`${depth}\` | ` +
         `Mode: **${mode.toUpperCase()}**\n` +
         `*Running search pipeline...*`,
@@ -538,8 +622,10 @@ export async function handleInteraction(
     const validResults = allResults.filter((r) => r.invite.status === 'valid');
     const excludedCount = allResults.length - validResults.length;
     const displayResults = validResults;
+    const displayExcluded = (finishedJob.excludedResults || []).filter((r) => r.invite.status === 'valid');
+    const totalCount = displayResults.length + displayExcluded.length;
 
-    if (displayResults.length === 0) {
+    if (totalCount === 0) {
       let content = `🎯 **Hunt Completed for ${topic.toUpperCase()} (${language.toUpperCase()})**\nJob ID: \`${job.id}\`\nNo active valid communities matched all strict criteria.`;
       if (excludedCount > 0) {
         content += `\n⚠️ *${excludedCount} invalid or expired invitation${excludedCount > 1 ? 's were' : ' was'} excluded from recommendations.*`;
@@ -547,19 +633,22 @@ export async function handleInteraction(
       if (finishedJob.languageFilterNotice) {
         content += `\n⚠️ *${finishedJob.languageFilterNotice}*`;
       }
+      if (finishedJob.countryFilterNotice) {
+        content += `\n🌍 *${finishedJob.countryFilterNotice}*`;
+      }
       await interaction.followUp({ content });
       return;
     }
 
-    const totalResults = displayResults.length;
-    const totalPages = Math.ceil(totalResults / 5) || 1;
+    const totalPages = Math.ceil(totalCount / 5) || 1;
     const embed = buildResultsPageEmbed(
       job.id,
       displayResults,
       1,
       totalPages,
       finishedJob,
-      excludedCount
+      excludedCount,
+      displayExcluded
     );
     const components =
       totalPages > 1
@@ -656,8 +745,9 @@ export async function handleInteraction(
       return;
     }
     const results = job.results || [];
+    const excludedResults = job.excludedResults || [];
 
-    if (results.length === 0) {
+    if (results.length === 0 && excludedResults.length === 0) {
       let content = `No results stored for job \`${jobId}\` yet.`;
       if (job?.languageFilterNotice) {
         content = `⚠️ ${job.languageFilterNotice}`;
@@ -670,16 +760,20 @@ export async function handleInteraction(
 
     // Filter results by status (default: valid active only)
     let displayResults = results;
+    let displayExcluded = excludedResults;
     let excludedCount = 0;
     if (statusOption === 'valid') {
       displayResults = results.filter((r) => r.invite.status === 'valid');
+      displayExcluded = excludedResults.filter((r) => r.invite.status === 'valid');
       excludedCount = results.length - displayResults.length;
     } else if (statusOption === 'expired_or_revoked') {
       displayResults = results.filter((r) => r.invite.status !== 'valid');
+      displayExcluded = excludedResults.filter((r) => r.invite.status !== 'valid');
       excludedCount = results.length - displayResults.length;
     }
 
-    if (displayResults.length === 0) {
+    const totalCount = displayResults.length + displayExcluded.length;
+    if (totalCount === 0) {
       let content = `No communities with status \`${statusOption}\` stored for job \`${jobId}\`.`;
       if (excludedCount > 0) {
         content += `\n⚠️ *${excludedCount} invitation${excludedCount > 1 ? 's were' : ' was'} excluded by status filter.*`;
@@ -693,9 +787,8 @@ export async function handleInteraction(
       return;
     }
 
-    const totalResults = displayResults.length;
-    const totalPages = Math.ceil(totalResults / 5) || 1;
-    const embed = buildResultsPageEmbed(jobId, displayResults, 1, totalPages, job, excludedCount);
+    const totalPages = Math.ceil(totalCount / 5) || 1;
+    const embed = buildResultsPageEmbed(jobId, displayResults, 1, totalPages, job, excludedCount, displayExcluded);
     const components =
       totalPages > 1
         ? [buildPaginationRow(jobId, 1, totalPages, interaction.user.id, statusOption)]

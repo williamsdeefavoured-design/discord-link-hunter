@@ -321,10 +321,71 @@ describe('Final Search Relevance: Dual Topic & Language Filtering', () => {
 
     // Since the verified community is forex (not gold/xauusd), it must be excluded!
     expect(outcome.results.length).toBe(0);
+    expect(outcome.excludedResults).toBeDefined();
+    expect(outcome.excludedResults!.length).toBeGreaterThan(0);
     expect(outcome.languageFilterNotice).toBeDefined();
     expect(outcome.languageFilterNotice).toContain('Strict relevance filter active');
     expect(outcome.languageFilterNotice).toContain('Topic: XAUUSD');
     expect(outcome.languageFilterNotice).toContain('Lang: ES');
     expect(outcome.progress.languageFilteredOutCount).toBeGreaterThan(0);
+  });
+
+  // TEST 8: 1 matching community and multiple excluded communities preserved separately
+  it('TEST 8: Verified matching communities remain in results, excluded communities preserved in excludedResults', async () => {
+    const mockPrimary = new MockSearchAdapter();
+    const orchestrator = new SearchOrchestrator({
+      primaryProvider: mockPrimary,
+      queryPlanner: new QueryPlanner(5),
+      maxConcurrent: 2,
+      verifyInviteFn: async (code) => {
+        if (code === 'gold-scalpers-vip') {
+          return {
+            code,
+            canonicalUrl: `https://discord.gg/${code}`,
+            status: 'valid',
+            community: {
+              id: 'guild-gold',
+              name: 'Gold Scalping VIP ES',
+              description: 'Comunidad española de scalping xauusd y oro en Madrid.',
+              approximateMemberCount: 5000,
+              approximatePresenceCount: 600,
+            },
+            lastVerifiedAt: new Date().toISOString(),
+          };
+        }
+        return {
+          code,
+          canonicalUrl: `https://discord.gg/${code}`,
+          status: 'valid',
+          community: {
+            id: `guild-${code}`,
+            name: `Non Matching Server ${code}`,
+            description: 'Servidor sin relación con el oro ni xauusd.',
+            approximateMemberCount: 2000,
+            approximatePresenceCount: 300,
+          },
+          lastVerifiedAt: new Date().toISOString(),
+        };
+      },
+      isSimulated: true,
+    });
+
+    const outcome = await orchestrator.executeJob({
+      topics: ['xauusd'],
+      languages: ['es'],
+      limit: 10,
+      depth: 1,
+    });
+
+    // 1 matching community in results
+    expect(outcome.results.length).toBe(1);
+    expect(outcome.results[0].invite.community?.name).toContain('Gold Scalping VIP ES');
+
+    // Excluded communities preserved separately
+    expect(outcome.excludedResults).toBeDefined();
+    expect(outcome.excludedResults!.length).toBeGreaterThan(0);
+    for (const excluded of outcome.excludedResults!) {
+      expect(excluded.invite.community?.name).not.toContain('Gold Scalping VIP ES');
+    }
   });
 });

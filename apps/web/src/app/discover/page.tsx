@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Compass, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Compass, Sparkles, AlertCircle, CheckCircle2, Globe2 } from 'lucide-react';
+import { getSelectableCountries } from '@discord-link-hunter/core';
 import { apiFetch } from '../../lib/api';
 
 const TOPICS = [
@@ -26,16 +27,28 @@ const LANGUAGES = [
   { id: 'ar', name: 'Arabic (ar)' },
 ];
 
+const SELECTABLE_COUNTRIES = getSelectableCountries();
+
 export default function DiscoverPage() {
   const router = useRouter();
   const [topic, setTopic] = useState('forex');
   const [language, setLanguage] = useState('en');
+  const [country, setCountry] = useState('all');
+  const [countrySearch, setCountrySearch] = useState('');
   const [limit, setLimit] = useState(10);
   const depth = 1; // Stable standard search only.
   const mode = 'live' as const;
   const dryRun = false;
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string; jobId?: string } | null>(null);
+
+  const filteredCountries = useMemo(() => {
+    if (!countrySearch.trim()) return SELECTABLE_COUNTRIES;
+    const q = countrySearch.toLowerCase().trim();
+    return SELECTABLE_COUNTRIES.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
+    );
+  }, [countrySearch]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +62,7 @@ export default function DiscoverPage() {
         body: JSON.stringify({
           topics: [topic],
           languages: [language],
+          country: country !== 'all' ? country : undefined,
           limit,
           depth,
           mode,
@@ -140,6 +154,51 @@ export default function DiscoverPage() {
               </option>
             ))}
           </select>
+        </div>
+
+        {/* Country Selector (Strict Evidence-Based, Non-African ISO Alpha-2) */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label htmlFor="country" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              Country Focus (Strict Evidence-Based)
+            </label>
+            <span className="text-[11px] text-slate-500 font-normal">
+              Non-African ISO Alpha-2
+            </span>
+          </div>
+          <div className="space-y-2">
+            <input
+              type="text"
+              placeholder="Filter country list by name or ISO code (e.g. Spain, DE, United Kingdom)..."
+              value={countrySearch}
+              onChange={(e) => setCountrySearch(e.target.value)}
+              className="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <select
+              id="country"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+            >
+              <option value="all">All Countries (Unrestricted)</option>
+              {filteredCountries
+                .filter((c) => c.code !== 'all')
+                .map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+            </select>
+          </div>
+          {country !== 'all' ? (
+            <p className="text-[11px] text-indigo-300/90 leading-relaxed">
+              Strict filter active: Communities must possess verified regional domain evidence (ccTLD) or explicit public server self-declaration for {SELECTABLE_COUNTRIES.find((c) => c.code === country)?.name || country}. Communities with unknown or differing countries are strictly excluded.
+            </p>
+          ) : (
+            <p className="text-[11px] text-slate-500">
+              Unrestricted: Communities from any qualifying region with verifiable server evidence will be included.
+            </p>
+          )}
         </div>
 
         {/* Budget Controls */}

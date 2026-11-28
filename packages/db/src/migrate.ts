@@ -29,6 +29,12 @@ export async function runMigrations() {
         icon TEXT,
         banner TEXT,
         splash TEXT,
+        country_code VARCHAR(8),
+        country_name TEXT,
+        country_evidence_status VARCHAR(32) DEFAULT 'unknown',
+        country_source_url TEXT,
+        country_supporting_evidence TEXT,
+        country_verified_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
@@ -88,6 +94,8 @@ export async function runMigrations() {
         estimated_credits INTEGER DEFAULT 0,
         dry_run_explanation TEXT,
         language_filter_notice TEXT,
+        country VARCHAR(8),
+        country_filter_notice TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         started_at TIMESTAMPTZ,
         completed_at TIMESTAMPTZ
@@ -103,6 +111,11 @@ export async function runMigrations() {
         score_breakdown JSONB NOT NULL,
         detected_topics JSONB,
         detected_language VARCHAR(8),
+        country_code VARCHAR(8),
+        country_name TEXT,
+        country_evidence_status VARCHAR(32) DEFAULT 'unknown',
+        country_source_url TEXT,
+        country_supporting_evidence TEXT,
         is_simulated BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
@@ -140,14 +153,32 @@ export async function runMigrations() {
     await sql`ALTER TABLE search_jobs ADD COLUMN IF NOT EXISTS estimated_credits INTEGER DEFAULT 0;`;
     await sql`ALTER TABLE search_jobs ADD COLUMN IF NOT EXISTS dry_run_explanation TEXT;`;
     await sql`ALTER TABLE search_jobs ADD COLUMN IF NOT EXISTS language_filter_notice TEXT;`;
+    await sql`ALTER TABLE search_jobs ADD COLUMN IF NOT EXISTS country VARCHAR(8);`;
+    await sql`ALTER TABLE search_jobs ADD COLUMN IF NOT EXISTS country_filter_notice TEXT;`;
     await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS is_simulated BOOLEAN DEFAULT FALSE;`;
+    await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS country_code VARCHAR(8);`;
+    await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS country_name TEXT;`;
+    await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS country_evidence_status VARCHAR(32) DEFAULT 'unknown';`;
+    await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS country_source_url TEXT;`;
+    await sql`ALTER TABLE search_job_results ADD COLUMN IF NOT EXISTS country_supporting_evidence TEXT;`;
+
+    // Communities country evidence
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_code VARCHAR(8);`;
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_name TEXT;`;
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_evidence_status VARCHAR(32) DEFAULT 'unknown';`;
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_source_url TEXT;`;
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_supporting_evidence TEXT;`;
+    await sql`ALTER TABLE communities ADD COLUMN IF NOT EXISTS country_verified_at TIMESTAMPTZ;`;
 
     // Indexes for fast querying
     await sql`CREATE INDEX IF NOT EXISTS idx_invites_status ON invites(status);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_invites_community_id ON invites(community_id);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_search_jobs_status ON search_jobs(status);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_search_jobs_country ON search_jobs(country);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_search_jobs_created_at ON search_jobs(created_at DESC);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_search_job_results_job_id ON search_job_results(job_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_search_job_results_country_code ON search_job_results(country_code);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_communities_country_code ON communities(country_code);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_search_job_results_score ON search_job_results(score DESC);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_verification_history_invite_code ON verification_history(invite_code);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_provider_usage_provider ON provider_usage(provider);`;
