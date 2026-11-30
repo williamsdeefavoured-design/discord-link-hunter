@@ -33327,6 +33327,1797 @@
         ],
         "completedAt": "2026-11-14T03:42:35.818Z"
       }
+    ],
+    [
+      "job-1795986710068-ks5al",
+      {
+        "id": "job-1795986710068-ks5al",
+        "ownerId": "integration-tester",
+        "params": {
+          "topics": [
+            "forex",
+            "xauusd"
+          ],
+          "languages": [
+            "en",
+            "de",
+            "ar"
+          ],
+          "limit": 5,
+          "depth": 1
+        },
+        "mode": "mock",
+        "status": "running",
+        "progress": {
+          "queriesPlanned": 12,
+          "queriesAttempted": 12,
+          "queriesSuccessful": 12,
+          "queriesFailed": 0,
+          "urlsDiscovered": 27,
+          "invitesExtracted": 26,
+          "uniqueInvites": 13,
+          "invitesChecked": 10,
+          "validInvites": 10,
+          "invalidInvites": 0,
+          "restrictedOrUnverified": 0,
+          "potentialLeadsCount": 1,
+          "leadsWithoutInvite": 1,
+          "queriesExecuted": 12,
+          "invitesVerified": 10,
+          "validInvitesFound": 10,
+          "providerErrors": []
+        },
+        "results": [],
+        "createdAt": "2026-11-29T21:11:50.068Z",
+        "isSimulated": true,
+        "startedAt": "2026-11-29T21:11:50.119Z"
+      }
+    ],
+    [
+      "job-1795986711311-02k1f",
+      {
+        "id": "job-1795986711311-02k1f",
+        "ownerId": "test-dry-runner",
+        "params": {
+          "topics": [
+            "crypto"
+          ],
+          "languages": [
+            "en"
+          ],
+          "limit": 5,
+          "depth": 1,
+          "dryRun": true
+        },
+        "mode": "mock",
+        "status": "dry_run_plan",
+        "progress": {
+          "queriesPlanned": 12,
+          "queriesAttempted": 0,
+          "queriesSuccessful": 0,
+          "queriesFailed": 0,
+          "urlsDiscovered": 0,
+          "invitesExtracted": 0,
+          "uniqueInvites": 0,
+          "invitesChecked": 0,
+          "validInvites": 0,
+          "invalidInvites": 0,
+          "restrictedOrUnverified": 0,
+          "potentialLeadsCount": 0,
+          "leadsWithoutInvite": 0,
+          "queriesExecuted": 0,
+          "invitesVerified": 0,
+          "validInvitesFound": 0,
+          "providerErrors": [],
+          "excludedResults": []
+        },
+        "results": [],
+        "createdAt": "2026-11-29T21:11:51.311Z",
+        "isSimulated": true,
+        "startedAt": "2026-11-29T21:11:51.363Z",
+        "plannedQueries": [
+          {
+            "query": "\"crypto\" \"discord.gg/\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 1,
+            "platform": "general_web"
+          },
+          {
+            "query": "site:reddit.com \"cryptocurrency\" \"discord.gg/\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 2,
+            "platform": "reddit"
+          },
+          {
+            "query": "(site:x.com OR site:twitter.com) \"bitcoin\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 3,
+            "platform": "x_twitter"
+          },
+          {
+            "query": "site:substack.com \"altcoins\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 4,
+            "platform": "substack"
+          },
+          {
+            "query": "site:patreon.com \"crypto\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 5,
+            "platform": "patreon"
+          },
+          {
+            "query": "site:medium.com \"cryptocurrency\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 6,
+            "platform": "medium"
+          },
+          {
+            "query": "site:quora.com \"bitcoin\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 7,
+            "platform": "quora"
+          },
+          {
+            "query": "site:tradingview.com \"altcoins\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 8,
+            "platform": "tradingview"
+          },
+          {
+            "query": "site:stocktwits.com \"crypto\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 9,
+            "platform": "stocktwits"
+          },
+          {
+            "query": "(site:wordpress.com OR site:ghost.io OR site:blogspot.com) \"cryptocurrency\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 10,
+            "platform": "trading_blogs"
+          },
+          {
+            "query": "(site:forexfactory.com OR site:babypips.com OR site:elitetrader.com OR site:trade2win.com) \"bitcoin\" \"discord\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 11,
+            "platform": "trading_forums"
+          },
+          {
+            "query": "\"cryptocurrency\" \"discord.gg/\"",
+            "topic": "crypto",
+            "language": "en",
+            "priority": 12,
+            "platform": "general_web"
+          }
+        ],
+        "estimatedRequests": 12,
+        "estimatedCredits": 12,
+        "dryRunExplanation": "Dry Run generated the multilingual query strategy without dispatching external network requests. Zero queries were sent to Serper/Tavily, no Discord invite endpoints were pinged, and zero API credits were consumed. Review the query plan and estimated usage below before launching.",
+        "excludedResults": [],
+        "completedAt": "2026-11-29T21:11:51.401Z"
+      }
+    ],
+    [
+      "job-1795986713113-m66ed",
+      {
+        "id": "job-1795986713113-m66ed",
+        "ownerId": "api-dry-user",
+        "params": {
+          "topics": [
+            "forex"
+          ],
+          "languages": [
+            "en"
+          ],
+          "limit": 5,
+          "depth": 1,
+          "dryRun": true
+        },
+        "mode": "mock",
+        "status": "dry_run_plan",
+        "progress": {
+          "queriesPlanned": 12,
+          "queriesAttempted": 0,
+          "queriesSuccessful": 0,
+          "queriesFailed": 0,
+          "urlsDiscovered": 0,
+          "invitesExtracted": 0,
+          "uniqueInvites": 0,
+          "invitesChecked": 0,
+          "validInvites": 0,
+          "invalidInvites": 0,
+          "restrictedOrUnverified": 0,
+          "potentialLeadsCount": 0,
+          "leadsWithoutInvite": 0,
+          "queriesExecuted": 0,
+          "invitesVerified": 0,
+          "validInvitesFound": 0,
+          "providerErrors": [],
+          "excludedResults": []
+        },
+        "results": [],
+        "createdAt": "2026-11-29T21:11:53.113Z",
+        "isSimulated": true,
+        "startedAt": "2026-11-29T21:11:53.192Z",
+        "plannedQueries": [
+          {
+            "query": "\"forex\" \"discord.gg/\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 1,
+            "platform": "general_web"
+          },
+          {
+            "query": "site:reddit.com \"fx trading\" \"discord.gg/\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 2,
+            "platform": "reddit"
+          },
+          {
+            "query": "(site:x.com OR site:twitter.com) \"currency trading\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 3,
+            "platform": "x_twitter"
+          },
+          {
+            "query": "site:substack.com \"forex signals\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 4,
+            "platform": "substack"
+          },
+          {
+            "query": "site:patreon.com \"forex\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 5,
+            "platform": "patreon"
+          },
+          {
+            "query": "site:medium.com \"fx trading\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 6,
+            "platform": "medium"
+          },
+          {
+            "query": "site:quora.com \"currency trading\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 7,
+            "platform": "quora"
+          },
+          {
+            "query": "site:tradingview.com \"forex signals\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 8,
+            "platform": "tradingview"
+          },
+          {
+            "query": "site:stocktwits.com \"forex\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 9,
+            "platform": "stocktwits"
+          },
+          {
+            "query": "(site:wordpress.com OR site:ghost.io OR site:blogspot.com) \"fx trading\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 10,
+            "platform": "trading_blogs"
+          },
+          {
+            "query": "(site:forexfactory.com OR site:babypips.com OR site:elitetrader.com OR site:trade2win.com) \"currency trading\" \"discord\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 11,
+            "platform": "trading_forums"
+          },
+          {
+            "query": "\"fx trading\" \"discord.gg/\"",
+            "topic": "forex",
+            "language": "en",
+            "priority": 12,
+            "platform": "general_web"
+          }
+        ],
+        "estimatedRequests": 12,
+        "estimatedCredits": 12,
+        "dryRunExplanation": "Dry Run generated the multilingual query strategy without dispatching external network requests. Zero queries were sent to Serper/Tavily, no Discord invite endpoints were pinged, and zero API credits were consumed. Review the query plan and estimated usage below before launching.",
+        "excludedResults": [],
+        "completedAt": "2026-11-29T21:11:53.256Z"
+      }
+    ],
+    [
+      "job-1795986713531-lasby",
+      {
+        "id": "job-1795986713531-lasby",
+        "ownerId": "api-dry-user",
+        "params": {
+          "topics": [
+            "forex"
+          ],
+          "languages": [
+            "en"
+          ],
+          "limit": 5,
+          "depth": 1,
+          "dryRun": false
+        },
+        "mode": "mock",
+        "status": "completed",
+        "progress": {
+          "queriesPlanned": 12,
+          "queriesAttempted": 12,
+          "queriesSuccessful": 12,
+          "queriesFailed": 0,
+          "urlsDiscovered": 27,
+          "invitesExtracted": 26,
+          "uniqueInvites": 13,
+          "invitesChecked": 10,
+          "validInvites": 9,
+          "invalidInvites": 1,
+          "restrictedOrUnverified": 0,
+          "potentialLeadsCount": 1,
+          "leadsWithoutInvite": 1,
+          "queriesExecuted": 12,
+          "invitesVerified": 10,
+          "validInvitesFound": 9,
+          "providerErrors": [],
+          "languageFilteredOutCount": 6,
+          "excludedResults": [
+            {
+              "invite": {
+                "code": "fx-elite-club",
+                "canonicalUrl": "https://discord.gg/fx-elite-club",
+                "status": "valid",
+                "statusReason": "Simulated active Forex community",
+                "community": {
+                  "id": "guild-mock-fx-elite-club",
+                  "name": "Global Forex Traders Club",
+                  "description": "Live forex market analysis, webinars, and educational signals.",
+                  "approximateMemberCount": 4520,
+                  "approximatePresenceCount": 680,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY",
+                    "NEWS"
+                  ],
+                  "vanityUrlCode": "fx-elite-club"
+                },
+                "channelId": "channel-mock-fx-elite-club",
+                "channelName": "announcements",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.369Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/fx-elite-club",
+                  "code": "fx-elite-club",
+                  "canonicalUrl": "https://discord.gg/fx-elite-club",
+                  "sourceUrl": "https://medium.com/@fxwriter/top-forex-discord-communities-2024",
+                  "sourceDomain": "medium.com",
+                  "sourcePlatform": "medium",
+                  "sourcePlatformName": "Medium",
+                  "sourceCategory": "publishing_platform",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.844Z",
+                  "contextSnippet": "urated list of currency trading groups. Check out https://discord.gg/fx-elite-club with over 4,500 active traders. https://medium.co"
+                }
+              ],
+              "score": 74,
+              "scoreBreakdown": {
+                "topicRelevance": 35,
+                "inviteValidity": 20,
+                "languageMatch": 4,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 74,
+                "explanations": [
+                  "Server metadata matches requested topic(s): forex (+35 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Potential language match: public source snippets suggest [en], not verified in server metadata (+4 pts)",
+                  "Invite discovered on medium.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 4,520 (+8 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 74: requested language appears only in external snippets"
+                ]
+              },
+              "detectedTopics": [
+                "forex"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.606Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            },
+            {
+              "invite": {
+                "code": "patreon-traders",
+                "canonicalUrl": "https://discord.gg/patreon-traders",
+                "status": "valid",
+                "statusReason": "Simulated Patreon creator community",
+                "community": {
+                  "id": "guild-mock-patreon-traders",
+                  "name": "Patreon Pro Trading Signals",
+                  "description": "Tier-supporter discord server for live trading calls and trade setups.",
+                  "approximateMemberCount": 1900,
+                  "approximatePresenceCount": 310,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY"
+                  ],
+                  "vanityUrlCode": null
+                },
+                "channelId": "channel-mock-patreon-traders",
+                "channelName": "vip-alerts",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.269Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/patreon-traders",
+                  "code": "patreon-traders",
+                  "canonicalUrl": "https://discord.gg/patreon-traders",
+                  "sourceUrl": "https://patreon.com/forexsignalsvip",
+                  "sourceDomain": "patreon.com",
+                  "sourcePlatform": "patreon",
+                  "sourcePlatformName": "Patreon",
+                  "sourceCategory": "creator_platform",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.625Z",
+                  "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+                },
+                {
+                  "rawUrl": "https://discord.gg/patreon-traders",
+                  "code": "patreon-traders",
+                  "canonicalUrl": "https://discord.gg/patreon-traders",
+                  "sourceUrl": "https://patreon.com/forexsignalsvip",
+                  "sourceDomain": "patreon.com",
+                  "sourcePlatform": "patreon",
+                  "sourcePlatformName": "Patreon",
+                  "sourceCategory": "creator_platform",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.804Z",
+                  "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+                },
+                {
+                  "rawUrl": "https://discord.gg/patreon-traders",
+                  "code": "patreon-traders",
+                  "canonicalUrl": "https://discord.gg/patreon-traders",
+                  "sourceUrl": "https://patreon.com/forexsignalsvip",
+                  "sourceDomain": "patreon.com",
+                  "sourcePlatform": "patreon",
+                  "sourcePlatformName": "Patreon",
+                  "sourceCategory": "creator_platform",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:54.094Z",
+                  "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+                }
+              ],
+              "score": 59,
+              "scoreBreakdown": {
+                "topicRelevance": 10,
+                "inviteValidity": 20,
+                "languageMatch": 15,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 59,
+                "explanations": [
+                  "Potential topic match: requested topic appears in external snippets, not verified in server metadata (+10 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                  "Invite discovered on patreon.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 1,900 (+8 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 59: requested topic is not supported by server metadata"
+                ]
+              },
+              "detectedTopics": [
+                "forex"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.587Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            },
+            {
+              "invite": {
+                "code": "gold-scalpers-vip",
+                "canonicalUrl": "https://discord.gg/gold-scalpers-vip",
+                "status": "valid",
+                "statusReason": "Simulated active Gold scalping community",
+                "community": {
+                  "id": "guild-mock-gold-scalpers-vip",
+                  "name": "Gold & XAUUSD Scalpers",
+                  "description": "Dedicated to Gold/XAUUSD price action and intraday trading.",
+                  "approximateMemberCount": 8200,
+                  "approximatePresenceCount": 1450,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY",
+                    "WELCOME_SCREEN_ENABLED"
+                  ],
+                  "vanityUrlCode": "gold-scalpers-vip"
+                },
+                "channelId": "channel-mock-gold-scalpers-vip",
+                "channelName": "live-charts",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.464Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/gold-scalpers-vip",
+                  "code": "gold-scalpers-vip",
+                  "canonicalUrl": "https://discord.gg/gold-scalpers-vip",
+                  "sourceUrl": "https://reddit.com/r/GoldTrading/comments/xau_chat",
+                  "sourceDomain": "reddit.com",
+                  "sourcePlatform": "reddit",
+                  "sourcePlatformName": "Reddit",
+                  "sourceCategory": "discussion_forum",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.663Z",
+                  "contextSnippet": "lping gold during CPI and FOMC. Join our Discord: https://discord.gg/gold-scalpers-vip with 8,200 members. https://reddit.com/r/GoldTrad"
+                }
+              ],
+              "score": 34,
+              "scoreBreakdown": {
+                "topicRelevance": 0,
+                "inviteValidity": 20,
+                "languageMatch": 15,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 34,
+                "explanations": [
+                  "Requested topic not found in available evidence (+0 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                  "Invite discovered on reddit.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 8,200 (+10 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 34: requested topic is not supported by server metadata"
+                ]
+              },
+              "detectedTopics": [
+                "xauusd",
+                "day_trading",
+                "technical_analysis"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.620Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            },
+            {
+              "invite": {
+                "code": "stocktwits-futures",
+                "canonicalUrl": "https://discord.gg/stocktwits-futures",
+                "status": "valid",
+                "statusReason": "Simulated Stocktwits futures community",
+                "community": {
+                  "id": "guild-mock-stocktwits-futures",
+                  "name": "Stocktwits Futures Stream",
+                  "description": "Futures day traders, micro ES/NQ levels and market chatter.",
+                  "approximateMemberCount": 6800,
+                  "approximatePresenceCount": 950,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY"
+                  ],
+                  "vanityUrlCode": null
+                },
+                "channelId": "channel-mock-stocktwits-futures",
+                "channelName": "futures-room",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.307Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/stocktwits-futures",
+                  "code": "stocktwits-futures",
+                  "canonicalUrl": "https://discord.gg/stocktwits-futures",
+                  "sourceUrl": "https://stocktwits.com/r/FuturesRoom",
+                  "sourceDomain": "stocktwits.com",
+                  "sourcePlatform": "stocktwits",
+                  "sourcePlatformName": "Stocktwits",
+                  "sourceCategory": "microblogging",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.985Z",
+                  "contextSnippet": "utures and forex levels. Chat with us on Discord: https://discord.gg/stocktwits-futures for morning prep. https://stocktwits.com/r/Future"
+                }
+              ],
+              "score": 34,
+              "scoreBreakdown": {
+                "topicRelevance": 0,
+                "inviteValidity": 20,
+                "languageMatch": 4,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 34,
+                "explanations": [
+                  "Requested topic appears only in search snippets; server metadata indicates non-trading or unrelated content (+0 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Potential language match: public source snippets suggest [en], not verified in server metadata (+4 pts)",
+                  "Invite discovered on stocktwits.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 6,800 (+10 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 34: requested topic is not supported by server metadata"
+                ]
+              },
+              "detectedTopics": [
+                "futures"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.596Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            },
+            {
+              "invite": {
+                "code": "x-trading-desk",
+                "canonicalUrl": "https://discord.gg/x-trading-desk",
+                "status": "valid",
+                "statusReason": "Simulated Twitter/X trader community",
+                "community": {
+                  "id": "guild-mock-x-trading-desk",
+                  "name": "X Day Trading Desk",
+                  "description": "Twitter / X community for day trading stocks, futures, and indices.",
+                  "approximateMemberCount": 5600,
+                  "approximatePresenceCount": 890,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY"
+                  ],
+                  "vanityUrlCode": null
+                },
+                "channelId": "channel-mock-x-trading-desk",
+                "channelName": "market-flow",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.493Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/x-trading-desk",
+                  "code": "x-trading-desk",
+                  "canonicalUrl": "https://discord.gg/x-trading-desk",
+                  "sourceUrl": "https://x.com/DayTradingDesk/status/1234567890",
+                  "sourceDomain": "x.com",
+                  "sourcePlatform": "x_twitter",
+                  "sourcePlatformName": "X (Twitter)",
+                  "sourceCategory": "social_network",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.708Z",
+                  "contextSnippet": "haring setups for London open. Discord community: https://discord.gg/x-trading-desk with live trade floor. https://x.com/DayTradingDe"
+                }
+              ],
+              "score": 34,
+              "scoreBreakdown": {
+                "topicRelevance": 0,
+                "inviteValidity": 20,
+                "languageMatch": 15,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 34,
+                "explanations": [
+                  "Requested topic not found in available evidence (+0 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Server text suggests requested language [en] (high confidence) (+15 pts)",
+                  "Invite discovered on x.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 5,600 (+10 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 34: requested topic is not supported by server metadata"
+                ]
+              },
+              "detectedTopics": [
+                "stocks",
+                "indices",
+                "day_trading",
+                "futures"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.623Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            },
+            {
+              "invite": {
+                "code": "substack-macro",
+                "canonicalUrl": "https://discord.gg/substack-macro",
+                "status": "valid",
+                "statusReason": "Simulated Substack newsletter community",
+                "community": {
+                  "id": "guild-mock-substack-macro",
+                  "name": "Macro Alpha & Gold Newsletter Community",
+                  "description": "Substack macroeconomic research, bond yields, and gold trading setups.",
+                  "approximateMemberCount": 3200,
+                  "approximatePresenceCount": 450,
+                  "icon": null,
+                  "banner": null,
+                  "splash": null,
+                  "verificationLevel": 1,
+                  "features": [
+                    "COMMUNITY"
+                  ],
+                  "vanityUrlCode": null
+                },
+                "channelId": "channel-mock-substack-macro",
+                "channelName": "macro-briefs",
+                "inviterUsername": "MockSystem",
+                "expiresAt": null,
+                "lastVerifiedAt": "2026-11-29T21:11:54.431Z",
+                "httpStatus": 200
+              },
+              "sources": [
+                {
+                  "rawUrl": "https://discord.gg/substack-macro",
+                  "code": "substack-macro",
+                  "canonicalUrl": "https://discord.gg/substack-macro",
+                  "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                  "sourceDomain": "marketmacro.substack.com",
+                  "sourcePlatform": "substack",
+                  "sourcePlatformName": "Substack",
+                  "sourceCategory": "newsletter_publishing",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.625Z",
+                  "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+                },
+                {
+                  "rawUrl": "https://discord.gg/substack-macro",
+                  "code": "substack-macro",
+                  "canonicalUrl": "https://discord.gg/substack-macro",
+                  "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                  "sourceDomain": "marketmacro.substack.com",
+                  "sourcePlatform": "substack",
+                  "sourcePlatformName": "Substack",
+                  "sourceCategory": "newsletter_publishing",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:53.746Z",
+                  "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+                },
+                {
+                  "rawUrl": "https://discord.gg/substack-macro",
+                  "code": "substack-macro",
+                  "canonicalUrl": "https://discord.gg/substack-macro",
+                  "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                  "sourceDomain": "marketmacro.substack.com",
+                  "sourcePlatform": "substack",
+                  "sourcePlatformName": "Substack",
+                  "sourceCategory": "newsletter_publishing",
+                  "provider": "mock",
+                  "discoveredAt": "2026-11-29T21:11:54.094Z",
+                  "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+                }
+              ],
+              "score": 34,
+              "scoreBreakdown": {
+                "topicRelevance": 0,
+                "inviteValidity": 20,
+                "languageMatch": 15,
+                "sourceCredibility": 7,
+                "freshness": 10,
+                "activitySignal": 10,
+                "total": 34,
+                "explanations": [
+                  "Requested topic not found in available evidence (+0 pts)",
+                  "Discord invite verified as active (+20 pts)",
+                  "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                  "Invite discovered on marketmacro.substack.com (+7 pts)",
+                  "Verification timestamp freshness (+10 pts)",
+                  "Community size reported by Discord: 3,200 (+8 pts)",
+                  "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                  "Final score capped at 34: requested topic is not supported by server metadata"
+                ]
+              },
+              "detectedTopics": [
+                "xauusd"
+              ],
+              "detectedLanguage": "en",
+              "countryEvidence": {
+                "countryCode": null,
+                "countryName": null,
+                "status": "unknown",
+                "sourceUrl": null,
+                "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+                "lastVerifiedAt": "2026-11-29T21:11:54.615Z"
+              },
+              "isVerifiedFact": true,
+              "alternateInviteCodes": [],
+              "isSimulated": true
+            }
+          ]
+        },
+        "results": [
+          {
+            "invite": {
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "status": "valid",
+              "statusReason": "Simulated TradingView community",
+              "community": {
+                "id": "guild-mock-tv-scalpers",
+                "name": "TradingView PineScript & Scalpers",
+                "description": "Forex technical analysis ideas, Pine script indicators, and scalping setup signals.",
+                "approximateMemberCount": 18500,
+                "approximatePresenceCount": 3100,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY",
+                  "DISCOVERABLE"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-tv-scalpers",
+              "channelName": "pine-scripts",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.402Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+                "sourceDomain": "tradingview.com",
+                "sourcePlatform": "tradingview",
+                "sourcePlatformName": "TradingView",
+                "sourceCategory": "charting_community",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.625Z",
+                "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.625Z",
+                "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.663Z",
+                "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+                "sourceDomain": "tradingview.com",
+                "sourcePlatform": "tradingview",
+                "sourcePlatformName": "TradingView",
+                "sourceCategory": "charting_community",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.938Z",
+                "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.939Z",
+                "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+                "sourceDomain": "tradingview.com",
+                "sourcePlatform": "tradingview",
+                "sourcePlatformName": "TradingView",
+                "sourceCategory": "charting_community",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.094Z",
+                "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+              },
+              {
+                "rawUrl": "https://discord.gg/tv-scalpers",
+                "code": "tv-scalpers",
+                "canonicalUrl": "https://discord.gg/tv-scalpers",
+                "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.094Z",
+                "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+              }
+            ],
+            "score": 100,
+            "scoreBreakdown": {
+              "topicRelevance": 35,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 10,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 100,
+              "explanations": [
+                "Server metadata matches requested topic(s): forex (+35 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                "Invite discovered on 2 distinct source domains (+10 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 18,500 (+10 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+              ]
+            },
+            "detectedTopics": [
+              "forex",
+              "day_trading",
+              "technical_analysis"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.645Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "fx-reddit-lounge",
+              "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+              "status": "valid",
+              "statusReason": "Simulated Reddit r/Forex community",
+              "community": {
+                "id": "guild-mock-fx-reddit-lounge",
+                "name": "Reddit Forex Lounge",
+                "description": "The official trading discussion lounge from r/Forex with daily market recaps.",
+                "approximateMemberCount": 14200,
+                "approximatePresenceCount": 2200,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-fx-reddit-lounge",
+              "channelName": "daily-discussion",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.236Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/fx-reddit-lounge",
+                "code": "fx-reddit-lounge",
+                "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+                "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.624Z",
+                "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+              },
+              {
+                "rawUrl": "https://discord.gg/fx-reddit-lounge",
+                "code": "fx-reddit-lounge",
+                "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+                "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.663Z",
+                "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+              },
+              {
+                "rawUrl": "https://discord.gg/fx-reddit-lounge",
+                "code": "fx-reddit-lounge",
+                "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+                "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.094Z",
+                "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+              }
+            ],
+            "score": 97,
+            "scoreBreakdown": {
+              "topicRelevance": 35,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 97,
+              "explanations": [
+                "Server metadata matches requested topic(s): forex (+35 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (high confidence) (+15 pts)",
+                "Invite discovered on reddit.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 14,200 (+10 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+              ]
+            },
+            "detectedTopics": [
+              "forex"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.629Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "wp-forex-traders",
+              "canonicalUrl": "https://discord.gg/wp-forex-traders",
+              "status": "valid",
+              "statusReason": "Simulated WordPress trading blog community",
+              "community": {
+                "id": "guild-mock-wp-forex-traders",
+                "name": "WordPress Forex Blog Network",
+                "description": "Forex trading blog authors and daily technical analysis contributors.",
+                "approximateMemberCount": 1800,
+                "approximatePresenceCount": 260,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-wp-forex-traders",
+              "channelName": "fx-blog-posts",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.338Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/wp-forex-traders",
+                "code": "wp-forex-traders",
+                "canonicalUrl": "https://discord.gg/wp-forex-traders",
+                "sourceUrl": "https://dailyfxpulse.wordpress.com/join-our-chat",
+                "sourceDomain": "dailyfxpulse.wordpress.com",
+                "sourcePlatform": "trading_blogs",
+                "sourcePlatformName": "Trading Blogs (WordPress/Ghost)",
+                "sourceCategory": "trading_blogs",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.021Z",
+                "contextSnippet": "Community Room Our official blog reader discord: https://discord.gg/wp-forex-traders with daily technical market wrap-ups. https://dai"
+              }
+            ],
+            "score": 97,
+            "scoreBreakdown": {
+              "topicRelevance": 35,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 97,
+              "explanations": [
+                "Server metadata matches requested topic(s): forex (+35 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (high confidence) (+15 pts)",
+                "Invite discovered on dailyfxpulse.wordpress.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 1,800 (+8 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+              ]
+            },
+            "detectedTopics": [
+              "forex",
+              "technical_analysis"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.639Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          }
+        ],
+        "createdAt": "2026-11-29T21:11:53.531Z",
+        "isSimulated": true,
+        "startedAt": "2026-11-29T21:11:53.574Z",
+        "languageFilterNotice": "Strict relevance filter active [Topic: FOREX, Lang: EN]: Found 3 active matching communities. 6 verified communities were excluded because they lacked credible evidence matching the requested trading topic or language.",
+        "excludedResults": [
+          {
+            "invite": {
+              "code": "fx-elite-club",
+              "canonicalUrl": "https://discord.gg/fx-elite-club",
+              "status": "valid",
+              "statusReason": "Simulated active Forex community",
+              "community": {
+                "id": "guild-mock-fx-elite-club",
+                "name": "Global Forex Traders Club",
+                "description": "Live forex market analysis, webinars, and educational signals.",
+                "approximateMemberCount": 4520,
+                "approximatePresenceCount": 680,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY",
+                  "NEWS"
+                ],
+                "vanityUrlCode": "fx-elite-club"
+              },
+              "channelId": "channel-mock-fx-elite-club",
+              "channelName": "announcements",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.369Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/fx-elite-club",
+                "code": "fx-elite-club",
+                "canonicalUrl": "https://discord.gg/fx-elite-club",
+                "sourceUrl": "https://medium.com/@fxwriter/top-forex-discord-communities-2024",
+                "sourceDomain": "medium.com",
+                "sourcePlatform": "medium",
+                "sourcePlatformName": "Medium",
+                "sourceCategory": "publishing_platform",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.844Z",
+                "contextSnippet": "urated list of currency trading groups. Check out https://discord.gg/fx-elite-club with over 4,500 active traders. https://medium.co"
+              }
+            ],
+            "score": 74,
+            "scoreBreakdown": {
+              "topicRelevance": 35,
+              "inviteValidity": 20,
+              "languageMatch": 4,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 74,
+              "explanations": [
+                "Server metadata matches requested topic(s): forex (+35 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Potential language match: public source snippets suggest [en], not verified in server metadata (+4 pts)",
+                "Invite discovered on medium.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 4,520 (+8 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 74: requested language appears only in external snippets"
+              ]
+            },
+            "detectedTopics": [
+              "forex"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.606Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "patreon-traders",
+              "canonicalUrl": "https://discord.gg/patreon-traders",
+              "status": "valid",
+              "statusReason": "Simulated Patreon creator community",
+              "community": {
+                "id": "guild-mock-patreon-traders",
+                "name": "Patreon Pro Trading Signals",
+                "description": "Tier-supporter discord server for live trading calls and trade setups.",
+                "approximateMemberCount": 1900,
+                "approximatePresenceCount": 310,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-patreon-traders",
+              "channelName": "vip-alerts",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.269Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/patreon-traders",
+                "code": "patreon-traders",
+                "canonicalUrl": "https://discord.gg/patreon-traders",
+                "sourceUrl": "https://patreon.com/forexsignalsvip",
+                "sourceDomain": "patreon.com",
+                "sourcePlatform": "patreon",
+                "sourcePlatformName": "Patreon",
+                "sourceCategory": "creator_platform",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.625Z",
+                "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+              },
+              {
+                "rawUrl": "https://discord.gg/patreon-traders",
+                "code": "patreon-traders",
+                "canonicalUrl": "https://discord.gg/patreon-traders",
+                "sourceUrl": "https://patreon.com/forexsignalsvip",
+                "sourceDomain": "patreon.com",
+                "sourcePlatform": "patreon",
+                "sourcePlatformName": "Patreon",
+                "sourceCategory": "creator_platform",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.804Z",
+                "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+              },
+              {
+                "rawUrl": "https://discord.gg/patreon-traders",
+                "code": "patreon-traders",
+                "canonicalUrl": "https://discord.gg/patreon-traders",
+                "sourceUrl": "https://patreon.com/forexsignalsvip",
+                "sourceDomain": "patreon.com",
+                "sourcePlatform": "patreon",
+                "sourcePlatformName": "Patreon",
+                "sourceCategory": "creator_platform",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.094Z",
+                "contextSnippet": "n Join our member discord for daily forex trades: https://discord.gg/patreon-traders with trade alerts. https://patreon.com/forexsigna"
+              }
+            ],
+            "score": 59,
+            "scoreBreakdown": {
+              "topicRelevance": 10,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 59,
+              "explanations": [
+                "Potential topic match: requested topic appears in external snippets, not verified in server metadata (+10 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                "Invite discovered on patreon.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 1,900 (+8 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 59: requested topic is not supported by server metadata"
+              ]
+            },
+            "detectedTopics": [
+              "forex"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.587Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "gold-scalpers-vip",
+              "canonicalUrl": "https://discord.gg/gold-scalpers-vip",
+              "status": "valid",
+              "statusReason": "Simulated active Gold scalping community",
+              "community": {
+                "id": "guild-mock-gold-scalpers-vip",
+                "name": "Gold & XAUUSD Scalpers",
+                "description": "Dedicated to Gold/XAUUSD price action and intraday trading.",
+                "approximateMemberCount": 8200,
+                "approximatePresenceCount": 1450,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY",
+                  "WELCOME_SCREEN_ENABLED"
+                ],
+                "vanityUrlCode": "gold-scalpers-vip"
+              },
+              "channelId": "channel-mock-gold-scalpers-vip",
+              "channelName": "live-charts",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.464Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/gold-scalpers-vip",
+                "code": "gold-scalpers-vip",
+                "canonicalUrl": "https://discord.gg/gold-scalpers-vip",
+                "sourceUrl": "https://reddit.com/r/GoldTrading/comments/xau_chat",
+                "sourceDomain": "reddit.com",
+                "sourcePlatform": "reddit",
+                "sourcePlatformName": "Reddit",
+                "sourceCategory": "discussion_forum",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.663Z",
+                "contextSnippet": "lping gold during CPI and FOMC. Join our Discord: https://discord.gg/gold-scalpers-vip with 8,200 members. https://reddit.com/r/GoldTrad"
+              }
+            ],
+            "score": 34,
+            "scoreBreakdown": {
+              "topicRelevance": 0,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 34,
+              "explanations": [
+                "Requested topic not found in available evidence (+0 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                "Invite discovered on reddit.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 8,200 (+10 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 34: requested topic is not supported by server metadata"
+              ]
+            },
+            "detectedTopics": [
+              "xauusd",
+              "day_trading",
+              "technical_analysis"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.620Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "stocktwits-futures",
+              "canonicalUrl": "https://discord.gg/stocktwits-futures",
+              "status": "valid",
+              "statusReason": "Simulated Stocktwits futures community",
+              "community": {
+                "id": "guild-mock-stocktwits-futures",
+                "name": "Stocktwits Futures Stream",
+                "description": "Futures day traders, micro ES/NQ levels and market chatter.",
+                "approximateMemberCount": 6800,
+                "approximatePresenceCount": 950,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-stocktwits-futures",
+              "channelName": "futures-room",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.307Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/stocktwits-futures",
+                "code": "stocktwits-futures",
+                "canonicalUrl": "https://discord.gg/stocktwits-futures",
+                "sourceUrl": "https://stocktwits.com/r/FuturesRoom",
+                "sourceDomain": "stocktwits.com",
+                "sourcePlatform": "stocktwits",
+                "sourcePlatformName": "Stocktwits",
+                "sourceCategory": "microblogging",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.985Z",
+                "contextSnippet": "utures and forex levels. Chat with us on Discord: https://discord.gg/stocktwits-futures for morning prep. https://stocktwits.com/r/Future"
+              }
+            ],
+            "score": 34,
+            "scoreBreakdown": {
+              "topicRelevance": 0,
+              "inviteValidity": 20,
+              "languageMatch": 4,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 34,
+              "explanations": [
+                "Requested topic appears only in search snippets; server metadata indicates non-trading or unrelated content (+0 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Potential language match: public source snippets suggest [en], not verified in server metadata (+4 pts)",
+                "Invite discovered on stocktwits.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 6,800 (+10 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 34: requested topic is not supported by server metadata"
+              ]
+            },
+            "detectedTopics": [
+              "futures"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.596Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "x-trading-desk",
+              "canonicalUrl": "https://discord.gg/x-trading-desk",
+              "status": "valid",
+              "statusReason": "Simulated Twitter/X trader community",
+              "community": {
+                "id": "guild-mock-x-trading-desk",
+                "name": "X Day Trading Desk",
+                "description": "Twitter / X community for day trading stocks, futures, and indices.",
+                "approximateMemberCount": 5600,
+                "approximatePresenceCount": 890,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-x-trading-desk",
+              "channelName": "market-flow",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.493Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/x-trading-desk",
+                "code": "x-trading-desk",
+                "canonicalUrl": "https://discord.gg/x-trading-desk",
+                "sourceUrl": "https://x.com/DayTradingDesk/status/1234567890",
+                "sourceDomain": "x.com",
+                "sourcePlatform": "x_twitter",
+                "sourcePlatformName": "X (Twitter)",
+                "sourceCategory": "social_network",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.708Z",
+                "contextSnippet": "haring setups for London open. Discord community: https://discord.gg/x-trading-desk with live trade floor. https://x.com/DayTradingDe"
+              }
+            ],
+            "score": 34,
+            "scoreBreakdown": {
+              "topicRelevance": 0,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 34,
+              "explanations": [
+                "Requested topic not found in available evidence (+0 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (high confidence) (+15 pts)",
+                "Invite discovered on x.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 5,600 (+10 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 34: requested topic is not supported by server metadata"
+              ]
+            },
+            "detectedTopics": [
+              "stocks",
+              "indices",
+              "day_trading",
+              "futures"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.623Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          },
+          {
+            "invite": {
+              "code": "substack-macro",
+              "canonicalUrl": "https://discord.gg/substack-macro",
+              "status": "valid",
+              "statusReason": "Simulated Substack newsletter community",
+              "community": {
+                "id": "guild-mock-substack-macro",
+                "name": "Macro Alpha & Gold Newsletter Community",
+                "description": "Substack macroeconomic research, bond yields, and gold trading setups.",
+                "approximateMemberCount": 3200,
+                "approximatePresenceCount": 450,
+                "icon": null,
+                "banner": null,
+                "splash": null,
+                "verificationLevel": 1,
+                "features": [
+                  "COMMUNITY"
+                ],
+                "vanityUrlCode": null
+              },
+              "channelId": "channel-mock-substack-macro",
+              "channelName": "macro-briefs",
+              "inviterUsername": "MockSystem",
+              "expiresAt": null,
+              "lastVerifiedAt": "2026-11-29T21:11:54.431Z",
+              "httpStatus": 200
+            },
+            "sources": [
+              {
+                "rawUrl": "https://discord.gg/substack-macro",
+                "code": "substack-macro",
+                "canonicalUrl": "https://discord.gg/substack-macro",
+                "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                "sourceDomain": "marketmacro.substack.com",
+                "sourcePlatform": "substack",
+                "sourcePlatformName": "Substack",
+                "sourceCategory": "newsletter_publishing",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.625Z",
+                "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+              },
+              {
+                "rawUrl": "https://discord.gg/substack-macro",
+                "code": "substack-macro",
+                "canonicalUrl": "https://discord.gg/substack-macro",
+                "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                "sourceDomain": "marketmacro.substack.com",
+                "sourcePlatform": "substack",
+                "sourcePlatformName": "Substack",
+                "sourceCategory": "newsletter_publishing",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:53.746Z",
+                "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+              },
+              {
+                "rawUrl": "https://discord.gg/substack-macro",
+                "code": "substack-macro",
+                "canonicalUrl": "https://discord.gg/substack-macro",
+                "sourceUrl": "https://marketmacro.substack.com/p/welcome-to-our-community",
+                "sourceDomain": "marketmacro.substack.com",
+                "sourcePlatform": "substack",
+                "sourcePlatformName": "Substack",
+                "sourceCategory": "newsletter_publishing",
+                "provider": "mock",
+                "discoveredAt": "2026-11-29T21:11:54.094Z",
+                "contextSnippet": "currency pairs analysis. Join our community chat: https://discord.gg/substack-macro for daily charts. https://marketmacro.substack.co"
+              }
+            ],
+            "score": 34,
+            "scoreBreakdown": {
+              "topicRelevance": 0,
+              "inviteValidity": 20,
+              "languageMatch": 15,
+              "sourceCredibility": 7,
+              "freshness": 10,
+              "activitySignal": 10,
+              "total": 34,
+              "explanations": [
+                "Requested topic not found in available evidence (+0 pts)",
+                "Discord invite verified as active (+20 pts)",
+                "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+                "Invite discovered on marketmacro.substack.com (+7 pts)",
+                "Verification timestamp freshness (+10 pts)",
+                "Community size reported by Discord: 3,200 (+8 pts)",
+                "Discord reports members currently online (+2 pts, subject to 10-point category cap)",
+                "Final score capped at 34: requested topic is not supported by server metadata"
+              ]
+            },
+            "detectedTopics": [
+              "xauusd"
+            ],
+            "detectedLanguage": "en",
+            "countryEvidence": {
+              "countryCode": null,
+              "countryName": null,
+              "status": "unknown",
+              "sourceUrl": null,
+              "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+              "lastVerifiedAt": "2026-11-29T21:11:54.615Z"
+            },
+            "isVerifiedFact": true,
+            "alternateInviteCodes": [],
+            "isSimulated": true
+          }
+        ],
+        "potentialLeads": [
+          {
+            "id": "lead_1795986713663_4tlfu",
+            "sourcePlatform": "reddit",
+            "sourcePlatformName": "Reddit",
+            "sourceCategory": "discussion_forum",
+            "sourceUrl": "https://reddit.com/r/Forex/comments/no_invite_thread",
+            "sourceDomain": "reddit.com",
+            "title": "Where can I find a good Forex day trading community? - Reddit",
+            "snippet": "Looking for an active Forex trading Discord group with live voice chat and mentorship for beginner scalpers.",
+            "topic": "forex",
+            "language": "en",
+            "discoveredAt": "2026-11-29T21:11:53.663Z",
+            "hasConfirmedInvite": false,
+            "reason": "Discussion or creator post discovered on Reddit, but no valid Discord invitation link was exposed in the public snippet/page."
+          }
+        ],
+        "completedAt": "2026-11-29T21:11:54.687Z"
+      }
     ]
   ],
   "jobResults": [
@@ -60349,6 +62140,361 @@
           "isSimulated": true
         }
       ]
+    ],
+    [
+      "job-1795986711311-02k1f",
+      []
+    ],
+    [
+      "job-1795986713113-m66ed",
+      []
+    ],
+    [
+      "job-1795986713531-lasby",
+      [
+        {
+          "invite": {
+            "code": "tv-scalpers",
+            "canonicalUrl": "https://discord.gg/tv-scalpers",
+            "status": "valid",
+            "statusReason": "Simulated TradingView community",
+            "community": {
+              "id": "guild-mock-tv-scalpers",
+              "name": "TradingView PineScript & Scalpers",
+              "description": "Forex technical analysis ideas, Pine script indicators, and scalping setup signals.",
+              "approximateMemberCount": 18500,
+              "approximatePresenceCount": 3100,
+              "icon": null,
+              "banner": null,
+              "splash": null,
+              "verificationLevel": 1,
+              "features": [
+                "COMMUNITY",
+                "DISCOVERABLE"
+              ],
+              "vanityUrlCode": null
+            },
+            "channelId": "channel-mock-tv-scalpers",
+            "channelName": "pine-scripts",
+            "inviterUsername": "MockSystem",
+            "expiresAt": null,
+            "lastVerifiedAt": "2026-11-29T21:11:54.402Z",
+            "httpStatus": 200
+          },
+          "sources": [
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+              "sourceDomain": "tradingview.com",
+              "sourcePlatform": "tradingview",
+              "sourcePlatformName": "TradingView",
+              "sourceCategory": "charting_community",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.625Z",
+              "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.625Z",
+              "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.663Z",
+              "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+              "sourceDomain": "tradingview.com",
+              "sourcePlatform": "tradingview",
+              "sourcePlatformName": "TradingView",
+              "sourceCategory": "charting_community",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.938Z",
+              "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.939Z",
+              "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://tradingview.com/chart/EURUSD/123-scalping",
+              "sourceDomain": "tradingview.com",
+              "sourcePlatform": "tradingview",
+              "sourcePlatformName": "TradingView",
+              "sourceCategory": "charting_community",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:54.094Z",
+              "contextSnippet": "blished ideas and community chat. Discord invite: https://discord.gg/tv-scalpers with 18,500 traders. https://tradingview.com/char"
+            },
+            {
+              "rawUrl": "https://discord.gg/tv-scalpers",
+              "code": "tv-scalpers",
+              "canonicalUrl": "https://discord.gg/tv-scalpers",
+              "sourceUrl": "https://reddit.com/r/TradingView/comments/pine_chat",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:54.094Z",
+              "contextSnippet": "ussing TradingView scripts in our Discord server: https://discord.gg/tv-scalpers with active coders. https://reddit.com/r/TradingV"
+            }
+          ],
+          "score": 100,
+          "scoreBreakdown": {
+            "topicRelevance": 35,
+            "inviteValidity": 20,
+            "languageMatch": 15,
+            "sourceCredibility": 10,
+            "freshness": 10,
+            "activitySignal": 10,
+            "total": 100,
+            "explanations": [
+              "Server metadata matches requested topic(s): forex (+35 pts)",
+              "Discord invite verified as active (+20 pts)",
+              "Server text suggests requested language [en] (medium confidence) (+15 pts)",
+              "Invite discovered on 2 distinct source domains (+10 pts)",
+              "Verification timestamp freshness (+10 pts)",
+              "Community size reported by Discord: 18,500 (+10 pts)",
+              "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+            ]
+          },
+          "detectedTopics": [
+            "forex",
+            "day_trading",
+            "technical_analysis"
+          ],
+          "detectedLanguage": "en",
+          "countryEvidence": {
+            "countryCode": null,
+            "countryName": null,
+            "status": "unknown",
+            "sourceUrl": null,
+            "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+            "lastVerifiedAt": "2026-11-29T21:11:54.645Z"
+          },
+          "isVerifiedFact": true,
+          "alternateInviteCodes": [],
+          "isSimulated": true
+        },
+        {
+          "invite": {
+            "code": "fx-reddit-lounge",
+            "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+            "status": "valid",
+            "statusReason": "Simulated Reddit r/Forex community",
+            "community": {
+              "id": "guild-mock-fx-reddit-lounge",
+              "name": "Reddit Forex Lounge",
+              "description": "The official trading discussion lounge from r/Forex with daily market recaps.",
+              "approximateMemberCount": 14200,
+              "approximatePresenceCount": 2200,
+              "icon": null,
+              "banner": null,
+              "splash": null,
+              "verificationLevel": 1,
+              "features": [
+                "COMMUNITY"
+              ],
+              "vanityUrlCode": null
+            },
+            "channelId": "channel-mock-fx-reddit-lounge",
+            "channelName": "daily-discussion",
+            "inviterUsername": "MockSystem",
+            "expiresAt": null,
+            "lastVerifiedAt": "2026-11-29T21:11:54.236Z",
+            "httpStatus": 200
+          },
+          "sources": [
+            {
+              "rawUrl": "https://discord.gg/fx-reddit-lounge",
+              "code": "fx-reddit-lounge",
+              "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+              "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.624Z",
+              "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+            },
+            {
+              "rawUrl": "https://discord.gg/fx-reddit-lounge",
+              "code": "fx-reddit-lounge",
+              "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+              "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:53.663Z",
+              "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+            },
+            {
+              "rawUrl": "https://discord.gg/fx-reddit-lounge",
+              "code": "fx-reddit-lounge",
+              "canonicalUrl": "https://discord.gg/fx-reddit-lounge",
+              "sourceUrl": "https://reddit.com/r/Forex/comments/abc123/official_discord",
+              "sourceDomain": "reddit.com",
+              "sourcePlatform": "reddit",
+              "sourcePlatformName": "Reddit",
+              "sourceCategory": "discussion_forum",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:54.094Z",
+              "contextSnippet": "n our daily Forex scalping discussion on Discord: https://discord.gg/fx-reddit-lounge with 14,000 members. https://reddit.com/r/Forex/c"
+            }
+          ],
+          "score": 97,
+          "scoreBreakdown": {
+            "topicRelevance": 35,
+            "inviteValidity": 20,
+            "languageMatch": 15,
+            "sourceCredibility": 7,
+            "freshness": 10,
+            "activitySignal": 10,
+            "total": 97,
+            "explanations": [
+              "Server metadata matches requested topic(s): forex (+35 pts)",
+              "Discord invite verified as active (+20 pts)",
+              "Server text suggests requested language [en] (high confidence) (+15 pts)",
+              "Invite discovered on reddit.com (+7 pts)",
+              "Verification timestamp freshness (+10 pts)",
+              "Community size reported by Discord: 14,200 (+10 pts)",
+              "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+            ]
+          },
+          "detectedTopics": [
+            "forex"
+          ],
+          "detectedLanguage": "en",
+          "countryEvidence": {
+            "countryCode": null,
+            "countryName": null,
+            "status": "unknown",
+            "sourceUrl": null,
+            "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+            "lastVerifiedAt": "2026-11-29T21:11:54.629Z"
+          },
+          "isVerifiedFact": true,
+          "alternateInviteCodes": [],
+          "isSimulated": true
+        },
+        {
+          "invite": {
+            "code": "wp-forex-traders",
+            "canonicalUrl": "https://discord.gg/wp-forex-traders",
+            "status": "valid",
+            "statusReason": "Simulated WordPress trading blog community",
+            "community": {
+              "id": "guild-mock-wp-forex-traders",
+              "name": "WordPress Forex Blog Network",
+              "description": "Forex trading blog authors and daily technical analysis contributors.",
+              "approximateMemberCount": 1800,
+              "approximatePresenceCount": 260,
+              "icon": null,
+              "banner": null,
+              "splash": null,
+              "verificationLevel": 1,
+              "features": [
+                "COMMUNITY"
+              ],
+              "vanityUrlCode": null
+            },
+            "channelId": "channel-mock-wp-forex-traders",
+            "channelName": "fx-blog-posts",
+            "inviterUsername": "MockSystem",
+            "expiresAt": null,
+            "lastVerifiedAt": "2026-11-29T21:11:54.338Z",
+            "httpStatus": 200
+          },
+          "sources": [
+            {
+              "rawUrl": "https://discord.gg/wp-forex-traders",
+              "code": "wp-forex-traders",
+              "canonicalUrl": "https://discord.gg/wp-forex-traders",
+              "sourceUrl": "https://dailyfxpulse.wordpress.com/join-our-chat",
+              "sourceDomain": "dailyfxpulse.wordpress.com",
+              "sourcePlatform": "trading_blogs",
+              "sourcePlatformName": "Trading Blogs (WordPress/Ghost)",
+              "sourceCategory": "trading_blogs",
+              "provider": "mock",
+              "discoveredAt": "2026-11-29T21:11:54.021Z",
+              "contextSnippet": "Community Room Our official blog reader discord: https://discord.gg/wp-forex-traders with daily technical market wrap-ups. https://dai"
+            }
+          ],
+          "score": 97,
+          "scoreBreakdown": {
+            "topicRelevance": 35,
+            "inviteValidity": 20,
+            "languageMatch": 15,
+            "sourceCredibility": 7,
+            "freshness": 10,
+            "activitySignal": 10,
+            "total": 97,
+            "explanations": [
+              "Server metadata matches requested topic(s): forex (+35 pts)",
+              "Discord invite verified as active (+20 pts)",
+              "Server text suggests requested language [en] (high confidence) (+15 pts)",
+              "Invite discovered on dailyfxpulse.wordpress.com (+7 pts)",
+              "Verification timestamp freshness (+10 pts)",
+              "Community size reported by Discord: 1,800 (+8 pts)",
+              "Discord reports members currently online (+2 pts, subject to 10-point category cap)"
+            ]
+          },
+          "detectedTopics": [
+            "forex",
+            "technical_analysis"
+          ],
+          "detectedLanguage": "en",
+          "countryEvidence": {
+            "countryCode": null,
+            "countryName": null,
+            "status": "unknown",
+            "sourceUrl": null,
+            "supportingEvidence": "No authoritative public evidence or explicit self-declaration establishes community country.",
+            "lastVerifiedAt": "2026-11-29T21:11:54.639Z"
+          },
+          "isVerifiedFact": true,
+          "alternateInviteCodes": [],
+          "isSimulated": true
+        }
+      ]
     ]
   ],
   "usageStats": {
@@ -60363,7 +62509,7 @@
       "errors": 0
     },
     "mock": {
-      "requests": 632,
+      "requests": 644,
       "credits": 0,
       "errors": 0
     }

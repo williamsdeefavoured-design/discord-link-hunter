@@ -4,7 +4,7 @@ import { identifySourcePlatform } from './sources.js';
 // Regex patterns for matching Discord invitations
 // Match discord.gg/CODE, discord.com/invite/CODE, discordapp.com/invite/CODE
 const DISCORD_INVITE_REGEX =
-  /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord(?:app)?\.com\/invite\/)([a-zA-Z0-9-]{2,32})/gi;
+  /(?<![\p{L}\p{N}._\/@=%?&-])(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord(?:app)?\.com\/invite\/)([a-zA-Z0-9-]{2,32})(?![a-zA-Z0-9_-])/giu;
 
 export function extractDiscordInviteCode(inputUrl: string): string | null {
   if (!inputUrl) return null;
@@ -135,10 +135,20 @@ export function isSafeUrl(urlString: string): { safe: boolean; reason?: string }
   return { safe: true };
 }
 
-// Discord Invite verification against public API
+export function retryAfterSeconds(header: string | null | undefined): number | undefined {
+  if (!header) return;
+  const value = header.trim();
+  if (!value) return;
+  const seconds = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : (Date.parse(value) - Date.now()) / 1000;
+  if (!Number.isFinite(seconds) || seconds > (8.64e15 - Date.now()) / 1000) return;
+  return Math.max(0, Math.ceil(seconds));
+}
+
+// Discord invite verification against the public API.
 export async function verifyDiscordInvite(
   code: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<VerifiedInvite> {
   const canonicalUrl = `https://discord.gg/${code}`;
   const now = new Date().toISOString();
@@ -148,6 +158,8 @@ export async function verifyDiscordInvite(
   try {
     const res = await fetchFn(apiUrl, {
       method: 'GET',
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
       headers: {
         'User-Agent': 'DiscordLinkHunter/2.1 (https://github.com/discord-link-hunter)',
         Accept: 'application/json',
@@ -202,12 +214,19 @@ export async function verifyDiscordInvite(
     }
 
     if (res.status === 429) {
-      const retryAfter = res.headers.get('retry-after');
+      let delay = retryAfterSeconds(res.headers.get('retry-after'));
+      if (delay === undefined) {
+        const body = await res.json().catch(() => null);
+        if (typeof body?.retry_after === 'number' && body.retry_after >= 0) {
+          delay = retryAfterSeconds(String(body.retry_after));
+        }
+      }
       return {
         code,
         canonicalUrl,
         status: 'rate_limited',
-        statusReason: `Discord API rate limited. Retry after ${retryAfter ?? 'a few'} seconds`,
+        retryAfterSeconds: delay,
+        statusReason: 'Discord API rate limited verification',
         lastVerifiedAt: now,
         httpStatus,
       };
@@ -223,6 +242,7 @@ export async function verifyDiscordInvite(
       httpStatus,
     };
   } catch (err: any) {
+    signal?.throwIfAborted();
     // Network or fetch error: NEVER classify as invalid!
     return {
       code,

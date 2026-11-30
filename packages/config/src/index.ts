@@ -2,6 +2,7 @@ import { z } from 'zod';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import fs from 'node:fs';
+import { isIP } from 'node:net';
 
 // Try to locate root .env traversing upwards
 function loadRootEnv() {
@@ -19,7 +20,51 @@ function loadRootEnv() {
   dotenv.config();
 }
 
-loadRootEnv();
+function parseApprovedPagePrefixes(raw: string, ctx: z.RefinementCtx): string[] {
+  const entries = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const entry of entries) {
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Invalid approved page prefix URL: ${entry}`,
+      });
+      return z.NEVER;
+    }
+
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (
+      url.protocol !== 'https:' ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.search ||
+      entry.includes('?') ||
+      url.hash ||
+      entry.includes('#') ||
+      isIP(host) !== 0 ||
+      !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ||
+      /(^|\.)(discord\.com|discordapp\.com|discord\.gg|localhost|internal|local)$/i.test(host) ||
+      /[%\\]|\/(?:login|signin|account|admin|private|channels|oauth|api)(?:\/|$)/i.test(url.pathname)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Unsafe or unsupported approved page prefix (HTTPS public FQDN without port, credentials, query, or fragment required): ${entry}`,
+      });
+      return z.NEVER;
+    }
+  }
+
+  return entries;
+}
+
+if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') loadRootEnv();
 
 export const ConfigSchema = z.object({
   // Discord
@@ -41,11 +86,12 @@ export const ConfigSchema = z.object({
   SERPER_API_KEY: z.string().optional().default(''),
   TAVILY_API_KEY: z.string().optional().default(''),
   SEARCH_MODE: z.enum(['mock', 'live']).default('mock'),
-  SEARCH_MAX_QUERIES_PER_JOB: z.coerce.number().default(12),
-  SEARCH_MAX_RESULTS_PER_QUERY: z.coerce.number().default(10),
+  SEARCH_MAX_QUERIES_PER_JOB: z.coerce.number().int().min(1).max(96).default(12),
+  SEARCH_MAX_RESULTS_PER_QUERY: z.coerce.number().int().min(1).max(10).default(10),
   SEARCH_MAX_DEPTH: z.coerce.number().default(2),
-  SEARCH_MAX_CONCURRENT_REQUESTS: z.coerce.number().default(2),
-  SEARCH_DAILY_PROVIDER_REQUEST_CAP: z.coerce.number().default(50),
+  SEARCH_MAX_CONCURRENT_REQUESTS: z.coerce.number().int().min(1).max(8).default(2),
+  SEARCH_DAILY_PROVIDER_REQUEST_CAP: z.coerce.number().int().min(0).max(1000000).default(50),
+  SEARCH_APPROVED_PAGE_PREFIXES: z.string().default('').transform(parseApprovedPagePrefixes),
 
   // Supabase
   DATABASE_URL: z.string().optional().default(''),
@@ -77,14 +123,16 @@ let _config: AppConfig | null = null;
 
 export function getConfig(): AppConfig {
   if (!_config) {
-    const parsed = ConfigSchema.safeParse(process.env);
+    const automatedTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+    const parsed = ConfigSchema.safeParse(
+      automatedTest ? { ...process.env, DATABASE_URL: '', DIRECT_URL: '' } : process.env,
+    );
     if (!parsed.success) {
       const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ');
       throw new Error(`Environment validation failed: ${issues}`);
     }
     // Keep the mock adapter for automated tests only.
     // A stale SEARCH_MODE=mock in .env cannot enable simulated discoveries in normal use.
-    const automatedTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
     _config = automatedTest ? parsed.data : { ...parsed.data, SEARCH_MODE: 'live' };
   }
   return _config;

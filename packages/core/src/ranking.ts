@@ -108,14 +108,8 @@ export function calculateInviteScore(
   // Use community metadata first; external snippets are lower-confidence signals.
   const serverLanguage = detectLanguageEvidence(serverText);
   const sourceLanguage = detectLanguageEvidence(sourceText);
-  // A short generic name ("Trading Group") can have weak English hints even
-  // when the source post is clearly written in another language. Prefer a high-
-  // confidence source classification over medium server boilerplate, but never
-  // override high-confidence server evidence with a conflicting source snippet.
-  const preferSource =
-    sourceLanguage.language !== null &&
-    (serverLanguage.language === null ||
-      (serverLanguage.confidence !== 'high' && sourceLanguage.confidence === 'high'));
+  // Use external language evidence only as a potential match when guild text is inconclusive.
+  const preferSource = sourceLanguage.language !== null && serverLanguage.language === null;
   const languageEvidence = preferSource ? sourceLanguage : serverLanguage;
   const languageFromServer = !preferSource && serverLanguage.language !== null;
   const hasTargetLanguage = requestedLanguages.length > 0;
@@ -236,6 +230,8 @@ export function compareRankedResults(a: RankedInviteResult, b: RankedInviteResul
   const aValid = a.invite.status === 'valid' ? 1 : 0;
   const bValid = b.invite.status === 'valid' ? 1 : 0;
   if (bValid !== aValid) return bValid - aValid;
+  const preferenceOrder = Number(b.scoreBreakdown.preferenceMatch !== false) - Number(a.scoreBreakdown.preferenceMatch !== false);
+  if (preferenceOrder !== 0) return preferenceOrder;
   if (b.score !== a.score) return b.score - a.score;
   const aMembers = a.invite.community?.approximateMemberCount || 0;
   const bMembers = b.invite.community?.approximateMemberCount || 0;
@@ -245,14 +241,14 @@ export function compareRankedResults(a: RankedInviteResult, b: RankedInviteResul
 
 /**
  * Validates whether a result has credible topic evidence.
- * Must have topicRelevance > 0 and contain at least one requested topic.
+ * Require a requested topic supported by guild metadata.
  */
 export function hasCredibleTopicEvidence(
   res: RankedInviteResult,
   requestedTopics: TradingTopic[]
 ): boolean {
   if (requestedTopics.length === 0) return true;
-  if (res.scoreBreakdown.topicRelevance <= 0) return false;
+  if (res.scoreBreakdown.topicRelevance < 20) return false;
   return requestedTopics.some((topic) => res.detectedTopics.includes(topic));
 }
 
@@ -260,7 +256,7 @@ export function rankInviteResults(
   verifiedInvites: { invite: VerifiedInvite; sources: DiscoveredInvite[] }[],
   requestedTopics: TradingTopic[],
   requestedLanguages: LanguageCode[],
-  options?: { strictFilter?: boolean; country?: string }
+  options?: { strictFilter?: boolean; deduplicate?: boolean; country?: string; onCountryRejected?: () => void; onRelevanceRejected?: () => void }
 ): RankedInviteResult[] {
   const ranked = verifiedInvites.map(({ invite, sources }) => {
     const { score, scoreBreakdown, detectedTopics, detectedLanguage, countryEvidence } =
@@ -281,10 +277,10 @@ export function rankInviteResults(
   ranked.sort(compareRankedResults);
 
   // Deduplicate communities by Discord Guild ID while preserving multi-source provenance
-  const deduplicated = deduplicateCommunityResults(ranked);
+  const candidates = options?.deduplicate === false ? ranked : deduplicateCommunityResults(ranked);
 
   if (options?.strictFilter === false) {
-    return deduplicated;
+    return candidates;
   }
 
   // Strict relevance filtering:
@@ -293,13 +289,15 @@ export function rankInviteResults(
   // 2. Credible requested-topic evidence (if requestedTopics specified)
   // 3. Credible requested-country evidence (if country specified and not 'all')
   // Never fill missing slots with English, unknown language, unrelated topic, or other/unknown country.
-  return deduplicated.filter((res) => {
+  return candidates.filter((res) => {
     // 1. Language relevance check
     if (requestedLanguages.length > 0) {
       if (
+        res.scoreBreakdown.languageMatch !== 15 ||
         res.detectedLanguage === 'unknown' ||
         !requestedLanguages.includes(res.detectedLanguage as LanguageCode)
       ) {
+        if (res.invite.status === 'valid') options?.onRelevanceRejected?.();
         return false;
       }
     }
@@ -307,6 +305,7 @@ export function rankInviteResults(
     // 2. Topic relevance check
     if (requestedTopics.length > 0) {
       if (!hasCredibleTopicEvidence(res, requestedTopics)) {
+        if (res.invite.status === 'valid') options?.onRelevanceRejected?.();
         return false;
       }
     }
@@ -314,6 +313,7 @@ export function rankInviteResults(
     // 3. Country relevance check
     if (options?.country && options.country !== 'all') {
       if (!matchesCountryFilter(res.countryEvidence, options.country)) {
+        if (res.invite.status === 'valid') options.onCountryRejected?.();
         return false;
       }
     }

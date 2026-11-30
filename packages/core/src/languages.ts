@@ -15,7 +15,7 @@ export const LANGUAGE_TRADING_DICTIONARIES: Record<LanguageCode, Record<TradingT
     crypto: ['crypto', 'cryptocurrency', 'bitcoin', 'altcoins', 'defi'],
     futures: ['futures trading', 'es futures', 'nq futures', 'micro futures'],
     options: ['options trading', 'call options', 'put options', 'options flow'],
-    indices: ['indices', 'sp500', 'nasdaq', 'dow jones', 'index trading'],
+    indices: ['indices', 'sp500', 'nasdaq', 'dow jones', 'index trading', 'US100', 'US500', 'S&P 500', 'Nasdaq 100', 'DAX 40'],
     day_trading: ['day trading', 'intraday', 'scalping', 'day trader'],
     swing_trading: ['swing trading', 'swing trade', 'position trading'],
     investing: ['investing', 'long term investing', 'portfolio', 'value investing'],
@@ -57,7 +57,7 @@ export const LANGUAGE_TRADING_DICTIONARIES: Record<LanguageCode, Record<TradingT
     crypto: ['criptomoedas', 'cripto', 'bitcoin', 'altcoins'],
     futures: ['mercado futuro', 'contratos futuros', 'mini índice', 'mini dólar'],
     options: ['mercado de opções', 'opções', 'travas de opções'],
-    indices: ['índices', 'ibovespa', 'sp500', 'índice futuro'],
+    indices: ['índice futuro', 'mini índice', 'ibovespa', 'índices', 'WINFUT', 'US100', 'US500', 'S&P 500', 'Nasdaq 100', 'DAX 40', 'sp500'],
     day_trading: ['day trade brasil', 'day trade', 'scalping brasil'],
     swing_trading: ['swing trade', 'operações swing'],
     investing: ['investimentos', 'investir em ações', 'renda variável'],
@@ -91,6 +91,48 @@ export const LANGUAGE_TRADING_DICTIONARIES: Record<LanguageCode, Record<TradingT
     investing: ['استثمار', 'استثمار طويل الأجل', 'محفظة استثمارية'],
     technical_analysis: ['تحليل فني', 'حركة السعر', 'نماذج فنية', 'برايس اكشن'],
     education: ['تعليم تداول', 'دورة تداول', 'تعلم الفوركس', 'كورس تداول'],
+  },
+  it: {
+    forex: ['mercato valutario', 'valute'],
+    xauusd: ['trading sull oro', 'analisi dell oro'],
+    stocks: ['mercato azionario', 'azioni'],
+    crypto: ['criptovalute', 'mercato delle criptovalute'],
+    futures: ['contratti a termine'],
+    options: ['opzioni finanziarie'],
+    indices: ['indici di borsa'],
+    day_trading: ['trading giornaliero'],
+    swing_trading: ['operazioni swing'],
+    investing: ['investimenti', 'investire'],
+    technical_analysis: ['analisi tecnica'],
+    education: ['formazione sul trading', 'imparare a fare trading'],
+  },
+  tr: {
+    forex: ['döviz piyasası', 'döviz işlemleri'],
+    xauusd: ['altın işlemleri', 'altın analizi'],
+    stocks: ['hisse senetleri', 'borsa'],
+    crypto: ['kripto para', 'dijital varlıklar'],
+    futures: ['vadeli işlemler'],
+    options: ['opsiyon işlemleri'],
+    indices: ['borsa endeksleri'],
+    day_trading: ['gün içi işlemler'],
+    swing_trading: ['salınım ticareti'],
+    investing: ['yatırım', 'portföy'],
+    technical_analysis: ['teknik analiz'],
+    education: ['işlem eğitimi'],
+  },
+  nl: {
+    forex: ['valutahandel', 'valutamarkt'],
+    xauusd: ['goudhandel', 'goudprijs'],
+    stocks: ['aandelen', 'aandelenmarkt'],
+    crypto: ['cryptovaluta', 'digitale munten'],
+    futures: ['termijncontracten'],
+    options: ['optiehandel'],
+    indices: ['beursindices'],
+    day_trading: ['daghandel'],
+    swing_trading: ['swinghandel'],
+    investing: ['beleggen', 'beleggingsportefeuille'],
+    technical_analysis: ['technische analyse'],
+    education: ['leren handelen'],
   },
 };
 
@@ -220,9 +262,12 @@ const LANGUAGE_HINTS: Record<LanguageCode, string[]> = {
   en: ['welcome to', 'join us', 'we are', 'our community', 'english speaking', 'learn trading', 'stock market', 'official', 'community', 'and', 'with', 'for', 'our', 'strategies', 'probability', 'published', 'daily'],
   de: ['deutschsprachig', 'deutschsprachige', 'deutscher', 'deutschland', 'börse', 'devisenhandel', 'wertpapiere', 'gemeinschaft', 'für anfänger'],
   es: ['español', 'española', 'bienvenidos', 'comunidad', 'mercado de divisas', 'señales', 'análisis', 'inversores', 'mercado bursátil'],
-  pt: ['português', 'portugues', 'brasileiro', 'brasil', 'bem vindos', 'comunidade', 'ações', 'opções', 'investimentos', 'câmbio', 'ibovespa'],
+  pt: ['português', 'portugues', 'brasileiro', 'brasil', 'bem vindos', 'comunidade', 'ações', 'opções', 'investimentos', 'câmbio', 'negociação', 'operações', 'mercado financeiro'],
   fr: ['français', 'française', 'bienvenue', 'communauté', 'marché des changes', 'signaux', 'investisseurs', 'investissement', 'devises'],
-  ar: ['العربية', 'عربي', 'تداول', 'الأسهم', 'الذهب', 'استثمار', 'مجتمع', 'توصيات', 'مستثمرين'],
+  it: ['benvenuti', 'la nostra comunità', 'degli investimenti', 'mercati finanziari'],
+  tr: ['topluluğumuza', 'piyasalarda', 'yatırımcılar', 'işlem stratejileri'],
+  nl: ['welkom bij', 'onze gemeenschap', 'beleggers', 'financiële markten'],
+  ar: ['مجتمعنا', 'سيرفرنا', 'خادمنا', 'نتحدث', 'مقره', 'العربية', 'عربي', 'تداول', 'الأسهم', 'الذهب', 'استثمار', 'مجتمع', 'توصيات', 'مستثمرين'],
 };
 
 // Precompute terms that belong to only one language across all dictionaries.
@@ -260,21 +305,21 @@ export interface LanguageEvidence {
 export function detectLanguageEvidence(text: string): LanguageEvidence {
   if (!text.trim()) return { language: null, confidence: 'low' };
 
-  // Arabic script is a stronger language signal than multilingual market terms.
-  if (/[\u0600-\u06FF]/u.test(text)) {
-    return { language: 'ar', confidence: 'high' };
-  }
-
+  // Language-specific vocabulary is required for Arabic as for other languages.
+  // Arabic script alone is shared by Persian, Urdu and other languages.
   const normalized = normalizeText(text);
   const scores = {} as Record<LanguageCode, number>;
   // Never treat two-letter language codes inside ordinary text as proof of language.
   // E.g. "de" is also a Spanish/French word, "es" is a Spanish verb.
   const explicitLabels: Record<LanguageCode, string[]> = {
     en: ['english', 'english speaking'],
-    de: ['deutsch', 'german', 'deutschsprachig', 'germany', 'österreich'],
-    es: ['español', 'spanish', 'españa', 'latinoamérica'],
-    pt: ['português', 'portuguese', 'brasil', 'brazil', 'portugal'],
-    fr: ['français', 'french', 'france'],
+    de: ['deutsch', 'german', 'deutschsprachig'],
+    es: ['español', 'spanish'],
+    pt: ['português', 'portuguese'],
+    fr: ['français', 'french'],
+    it: ['lingua italiana', 'in italiano'],
+    tr: ['türkçe', 'türkçe konuşan'],
+    nl: ['nederlandstalig', 'in het nederlands'],
     ar: ['arabic', 'عربي', 'العربية'],
   };
 

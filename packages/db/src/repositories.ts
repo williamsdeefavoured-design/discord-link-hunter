@@ -12,20 +12,56 @@ import {
 } from '@discord-link-hunter/core';
 import { getDbClient, isDatabaseConnectedSync } from './client.js';
 import * as schema from './schema.js';
-import { eq, desc, inArray } from 'drizzle-orm';
+import { and, eq, desc, inArray, lt, or, sql } from 'drizzle-orm';
 import { getConfig } from '@discord-link-hunter/config';
+import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+
+type PreviousCommunity = { guild?: string | null; code: string; aliases?: string[] };
+function matchHistory(results: RankedInviteResult[], previous: PreviousCommunity[]) {
+  const guilds = new Set<string>(), knownCodes = new Set<string>(), codesWithoutGuild = new Set<string>();
+  for (const row of previous) {
+    if (row.guild) guilds.add(row.guild);
+    for (const code of [row.code, ...(row.aliases ?? [])]) {
+      knownCodes.add(code);
+      if (!row.guild) codesWithoutGuild.add(code);
+    }
+  }
+  const seen = new Set<string>();
+  for (const { invite, alternateInviteCodes } of results) {
+    const guild = invite.community?.id;
+    const codes = [invite.code, ...(alternateInviteCodes ?? [])];
+    if ((guild && guilds.has(guild)) || codes.some((c) => (guild ? codesWithoutGuild : knownCodes).has(c)))
+      seen.add(guild ? 'guild:' + guild : 'invite:' + invite.code);
+  }
+  return seen;
+}
+
+type Usage = Record<string, { requests: number; credits: number; errors: number }>;
+const emptyUsage = (): Usage => Object.fromEntries(['serper', 'tavily', 'mock'].map((p) => [p, { requests: 0, credits: 0, errors: 0 }]));
+const interrupted = 'Job was interrupted by an unexpected server restart or process termination before completion.';
+const todayUTC = sql`date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+type ResultWriter = Pick<NonNullable<ReturnType<typeof getDbClient>>, 'insert' | 'select'>;
 
 export interface LinkHunterRepository {
   isMock: boolean;
   saveJob(job: SearchJob): Promise<void>;
+  claimJob(id: string): Promise<boolean>;
+  checkpoint(id: string, progress?: SearchJobProgress): Promise<boolean>;
+  finishJob(job: SearchJob): Promise<boolean>;
+  cancelActive(id: string): Promise<boolean>;
+  expireStaleJobs(cutoff: Date): Promise<string[]>;
+  reserveRequest(provider: string, credits: number, cap: number): Promise<boolean | 'cooldown'>;
+  deferRequests(scope: string, until: Date): Promise<void>;
+  takeRequestSlot(scope: string, intervalMs: number): Promise<boolean>;
   updateJobProgress(id: string, progress: SearchJobProgress, status?: SearchJob['status']): Promise<void>;
   getJob(id: string): Promise<SearchJob | null>;
   deleteJob(id: string): Promise<boolean>;
   listJobs(limit?: number): Promise<SearchJob[]>;
   saveResults(jobId: string, results: RankedInviteResult[]): Promise<void>;
   getJobResults(jobId: string): Promise<RankedInviteResult[]>;
+  getPreviouslySeen(job: SearchJob, results: RankedInviteResult[]): Promise<Set<string>>;
   recordProviderUsage(provider: string, count: number, credits?: number, error?: string): Promise<void>;
   getProviderStats(): Promise<Record<string, { requests: number; credits: number; errors: number }>>;
 }
@@ -35,18 +71,26 @@ export class InMemoryRepository implements LinkHunterRepository {
   private jobs = new Map<string, SearchJob>();
   private jobResults = new Map<string, RankedInviteResult[]>();
   private storageDir: string;
+  private persist = getConfig().NODE_ENV !== 'test' && process.env.VITEST !== 'true';
   private storageFile: string;
-  private usageStats: Record<string, { requests: number; credits: number; errors: number }> = {
-    serper: { requests: 0, credits: 0, errors: 0 },
-    tavily: { requests: 0, credits: 0, errors: 0 },
-    mock: { requests: 0, credits: 0, errors: 0 },
-  };
+  private usageDay = new Date().toISOString().slice(0, 10);
+  private usageStats: Usage = emptyUsage();
+  private heartbeats = new Map<string, number>();
+  private gates = new Map<string, number>();
+
+  private refreshDay() {
+    const day = new Date().toISOString().slice(0, 10);
+    if (day !== this.usageDay) {
+      this.usageDay = day;
+      this.usageStats = emptyUsage();
+    }
+  }
 
   constructor() {
     this.storageDir = path.resolve(process.cwd(), 'data');
     this.storageFile = path.join(this.storageDir, 'jobs-store.json');
 
-    const loaded = this.loadFromFile();
+    const loaded = this.persist && this.loadFromFile();
     if (!loaded) {
       this.seedMockData();
       this.persistToFile();
@@ -54,6 +98,7 @@ export class InMemoryRepository implements LinkHunterRepository {
   }
 
   private persistToFile(): void {
+    if (!this.persist) return;
     try {
       if (!fs.existsSync(this.storageDir)) {
         fs.mkdirSync(this.storageDir, { recursive: true });
@@ -62,6 +107,9 @@ export class InMemoryRepository implements LinkHunterRepository {
         jobs: Array.from(this.jobs.entries()),
         jobResults: Array.from(this.jobResults.entries()),
         usageStats: this.usageStats,
+        usageDay: this.usageDay,
+        heartbeats: [...this.heartbeats],
+        gates: [...this.gates],
       };
       fs.writeFileSync(this.storageFile, JSON.stringify(data, null, 2), 'utf-8');
     } catch {
@@ -80,7 +128,9 @@ export class InMemoryRepository implements LinkHunterRepository {
         if (Array.isArray(parsed.jobResults)) {
           this.jobResults = new Map(parsed.jobResults);
         }
-        if (parsed.usageStats) {
+        if (Array.isArray(parsed.gates)) this.gates = new Map(parsed.gates);
+        if (Array.isArray(parsed.heartbeats)) this.heartbeats = new Map(parsed.heartbeats);
+        if (parsed.usageStats && parsed.usageDay === this.usageDay) {
           this.usageStats = parsed.usageStats;
         }
         return this.jobs.size > 0;
@@ -92,14 +142,88 @@ export class InMemoryRepository implements LinkHunterRepository {
   }
 
   async saveJob(job: SearchJob): Promise<void> {
-    this.jobs.set(job.id, { ...job });
+    this.jobs.set(job.id, structuredClone(job));
     this.persistToFile();
+  }
+
+  async claimJob(id: string): Promise<boolean> {
+    const job = this.jobs.get(id);
+    if (job?.status !== 'queued') return false;
+    job.status = 'running';
+    job.startedAt = new Date().toISOString();
+    return this.checkpoint(id);
+  }
+
+  async checkpoint(id: string, progress?: SearchJobProgress): Promise<boolean> {
+    const job = this.jobs.get(id);
+    if (job?.status !== 'running') return false;
+    this.heartbeats.set(id, Date.now());
+    if (progress) job.progress = structuredClone(progress);
+    this.persistToFile();
+    return true;
+  }
+
+  async finishJob(job: SearchJob): Promise<boolean> {
+    if (this.jobs.get(job.id)?.status !== 'running') return false;
+    const snapshot = structuredClone(job);
+    snapshot.results.sort(compareRankedResults);
+    this.jobs.set(job.id, snapshot);
+    this.jobResults.set(job.id, snapshot.results);
+    this.heartbeats.delete(job.id);
+    this.persistToFile();
+    return true;
+  }
+
+  async cancelActive(id: string): Promise<boolean> {
+    const job = this.jobs.get(id);
+    if (!job || !['queued', 'running'].includes(job.status)) return false;
+    job.status = 'cancelled';
+    job.completedAt = new Date().toISOString();
+    this.heartbeats.delete(id);
+    this.persistToFile();
+    return true;
+  }
+
+  async expireStaleJobs(cutoff: Date): Promise<string[]> {
+    const ids: string[] = [];
+    for (const job of this.jobs.values()) {
+      if (!['running', 'queued'].includes(job.status)) continue;
+      const lastActive = this.heartbeats.get(job.id) ?? Date.parse(job.startedAt ?? job.createdAt);
+      if (lastActive > cutoff.getTime()) continue;
+      job.status = 'failed';
+      job.errorDetails = interrupted;
+      job.completedAt = new Date().toISOString();
+      this.heartbeats.delete(job.id);
+      ids.push(job.id);
+    }
+    if (ids.length) this.persistToFile();
+    return ids;
+  }
+
+  async deferRequests(scope: string, until: Date): Promise<void> {
+    this.gates.set(scope, Math.max(this.gates.get(scope) ?? 0, until.getTime()));
+    this.persistToFile();
+  }
+
+  async takeRequestSlot(scope: string, intervalMs: number): Promise<boolean> {
+    if ((this.gates.get(scope) ?? 0) > Date.now()) return false;
+    this.gates.set(scope, Date.now() + intervalMs);
+    this.persistToFile();
+    return true;
+  }
+
+  async reserveRequest(provider: string, credits: number, cap: number): Promise<boolean | 'cooldown'> {
+    this.refreshDay();
+    if ((this.gates.get('search:' + provider) ?? 0) > Date.now()) return 'cooldown';
+    if (this.usageStats.serper.requests + this.usageStats.tavily.requests >= cap) return false;
+    await this.recordProviderUsage(provider, 1, credits);
+    return true;
   }
 
   async updateJobProgress(id: string, progress: SearchJobProgress, status?: SearchJob['status']): Promise<void> {
     const job = this.jobs.get(id);
-    if (job) {
-      job.progress = { ...progress };
+    if (job && ['queued', 'running'].includes(job.status)) {
+      job.progress = structuredClone(progress);
       if (status) job.status = status;
       if (status === 'completed' || status === 'failed') {
         job.completedAt = new Date().toISOString();
@@ -110,7 +234,7 @@ export class InMemoryRepository implements LinkHunterRepository {
   }
 
   async getJob(id: string): Promise<SearchJob | null> {
-    return this.jobs.get(id) || null;
+    return structuredClone(this.jobs.get(id) ?? null);
   }
 
   async deleteJob(id: string): Promise<boolean> {
@@ -128,7 +252,8 @@ export class InMemoryRepository implements LinkHunterRepository {
   async listJobs(limit = 20): Promise<SearchJob[]> {
     return Array.from(this.jobs.values())
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, limit);
+      .slice(0, limit)
+      .map((job) => structuredClone(job));
   }
 
   async saveResults(jobId: string, results: RankedInviteResult[]): Promise<void> {
@@ -142,12 +267,24 @@ export class InMemoryRepository implements LinkHunterRepository {
     this.persistToFile();
   }
 
+  async getPreviouslySeen(job: SearchJob, results: RankedInviteResult[]): Promise<Set<string>> {
+    const rows: PreviousCommunity[] = [];
+    for (const [id, previous] of this.jobs) {
+      if (previous.mode !== job.mode || previous.createdAt >= job.createdAt) continue;
+      for (const r of this.jobResults.get(id) ?? previous.results) {
+        rows.push({ guild: r.invite.community?.id, code: r.invite.code, aliases: r.alternateInviteCodes });
+      }
+    }
+    return matchHistory(results, rows);
+  }
+
   async getJobResults(jobId: string): Promise<RankedInviteResult[]> {
     const results = this.jobResults.get(jobId) || [];
     return [...results].sort(compareRankedResults);
   }
 
   async recordProviderUsage(provider: string, count: number, credits = 0, error?: string): Promise<void> {
+    this.refreshDay();
     if (!this.usageStats[provider]) {
       this.usageStats[provider] = { requests: 0, credits: 0, errors: 0 };
     }
@@ -160,7 +297,8 @@ export class InMemoryRepository implements LinkHunterRepository {
   }
 
   async getProviderStats(): Promise<Record<string, { requests: number; credits: number; errors: number }>> {
-    return { ...this.usageStats };
+    this.refreshDay();
+    return structuredClone(this.usageStats);
   }
 
   private seedMockData() {
@@ -389,6 +527,137 @@ export class InMemoryRepository implements LinkHunterRepository {
 export class PostgresRepository implements LinkHunterRepository {
   isMock = false;
 
+  private db() {
+    const db = getDbClient();
+    if (!db) throw new Error('PostgreSQL connection unavailable');
+    return db;
+  }
+
+  async claimJob(id: string): Promise<boolean> {
+    const jobs = schema.searchJobs;
+    const rows = await this.db()
+      .update(jobs)
+      .set({ status: 'running', startedAt: new Date(), heartbeatAt: new Date() })
+      .where(and(eq(jobs.id, id), eq(jobs.status, 'queued')))
+      .returning({ id: jobs.id });
+    return rows.length > 0;
+  }
+
+  async checkpoint(id: string, progress?: SearchJobProgress): Promise<boolean> {
+    const jobs = schema.searchJobs;
+    const rows = await this.db()
+      .update(jobs)
+      .set({ heartbeatAt: new Date(), ...(progress ? { progress } : {}) })
+      .where(and(eq(jobs.id, id), eq(jobs.status, 'running')))
+      .returning({ id: jobs.id });
+    return rows.length > 0;
+  }
+
+  async finishJob(job: SearchJob): Promise<boolean> {
+    const jobs = schema.searchJobs;
+    return this.db().transaction(async (tx) => {
+      const rows = await tx
+        .update(jobs)
+        .set({
+          status: job.status,
+          completedAt: new Date(),
+          progress: job.progress,
+          errorDetails: job.errorDetails ?? null,
+          potentialLeads: job.potentialLeads ?? null,
+          plannedQueries: job.plannedQueries,
+          estimatedRequests: job.estimatedRequests,
+          estimatedCredits: job.estimatedCredits,
+          dryRunExplanation: job.dryRunExplanation,
+          languageFilterNotice: job.languageFilterNotice,
+          countryFilterNotice: job.countryFilterNotice,
+        })
+        .where(and(eq(jobs.id, job.id), eq(jobs.status, 'running')))
+        .returning({ id: jobs.id });
+      if (!rows.length) return false;
+      await this.writeResults(tx, job.id, job.results);
+      return true;
+    });
+  }
+
+  async cancelActive(id: string): Promise<boolean> {
+    const jobs = schema.searchJobs;
+    const rows = await this.db()
+      .update(jobs)
+      .set({ status: 'cancelled', completedAt: new Date() })
+      .where(and(eq(jobs.id, id), inArray(jobs.status, ['queued', 'running'])))
+      .returning({ id: jobs.id });
+    return rows.length > 0;
+  }
+
+  async expireStaleJobs(cutoff: Date): Promise<string[]> {
+    const jobs = schema.searchJobs;
+    const rows = await this.db()
+      .update(jobs)
+      .set({ status: 'failed', errorDetails: interrupted, completedAt: new Date() })
+      .where(
+        and(
+          inArray(jobs.status, ['running', 'queued']),
+          sql`coalesce(${jobs.heartbeatAt}, ${jobs.startedAt}, ${jobs.createdAt}) <= ${cutoff.toISOString()}::timestamptz`
+        )
+      )
+      .returning({ id: jobs.id });
+    return rows.map(({ id }) => id);
+  }
+
+  async deferRequests(scope: string, until: Date): Promise<void> {
+    const gates = schema.discoveryRequestGates;
+    await this.db()
+      .insert(gates)
+      .values({ scope, availableAt: until })
+      .onConflictDoUpdate({
+        target: gates.scope,
+        set: { availableAt: sql`greatest(${gates.availableAt}, excluded.available_at)` },
+      });
+  }
+
+  async takeRequestSlot(scope: string, intervalMs: number): Promise<boolean> {
+    const gates = schema.discoveryRequestGates;
+    const rows = await this.db()
+      .insert(gates)
+      .values({
+        scope,
+        availableAt: sql`clock_timestamp() + ${intervalMs}::int * interval '1 millisecond'`,
+      })
+      .onConflictDoUpdate({
+        target: gates.scope,
+        set: { availableAt: sql`excluded.available_at` },
+        setWhere: sql`${gates.availableAt} <= clock_timestamp()`,
+      })
+      .returning({ scope: gates.scope });
+    return rows.length > 0;
+  }
+
+  // Serialize the check and reservation across API and bot workers sharing this database.
+  async reserveRequest(provider: string, credits: number, cap: number): Promise<boolean | 'cooldown'> {
+    return this.db().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(25041104)`);
+      const gates = schema.discoveryRequestGates;
+      const paused = await tx
+        .select({ scope: gates.scope })
+        .from(gates)
+        .where(and(eq(gates.scope, 'search:' + provider), sql`${gates.availableAt} > clock_timestamp()`));
+      if (paused.length) return 'cooldown' as const;
+      const [total] = await tx
+        .select({ n: sql<number>`coalesce(sum(${schema.providerUsage.requestCount}), 0)::int` })
+        .from(schema.providerUsage)
+        .where(and(inArray(schema.providerUsage.provider, ['serper', 'tavily']), sql`${schema.providerUsage.recordedAt} >= ${todayUTC}`));
+      if (total.n >= cap) return false;
+      await tx.insert(schema.providerUsage).values({
+        id: randomUUID(),
+        provider,
+        requestCount: 1,
+        estimatedCostCredits: credits,
+        recordedAt: sql`clock_timestamp()`,
+      });
+      return true;
+    });
+  }
+
   async saveJob(job: SearchJob): Promise<void> {
     const db = getDbClient();
     if (!db) throw new Error('Database client unavailable');
@@ -413,6 +682,12 @@ export class PostgresRepository implements LinkHunterRepository {
         dryRunExplanation: job.dryRunExplanation ?? null,
         languageFilterNotice: job.languageFilterNotice ?? null,
         country: job.params.country ?? null,
+        targetPlatforms: job.params.targetPlatforms ?? null,
+        minMembers: job.params.minMembers ?? null,
+        maxMembers: job.params.maxMembers ?? null,
+        includeBroaderResults: job.params.includeBroaderResults ?? false,
+        dryRunRequested: job.params.dryRun ?? false,
+        potentialLeads: job.potentialLeads ?? null,
         countryFilterNotice: job.countryFilterNotice ?? null,
         createdAt: new Date(job.createdAt),
         startedAt: job.startedAt ? new Date(job.startedAt) : null,
@@ -430,6 +705,12 @@ export class PostgresRepository implements LinkHunterRepository {
           dryRunExplanation: job.dryRunExplanation ?? null,
           languageFilterNotice: job.languageFilterNotice ?? null,
           country: job.params.country ?? null,
+          targetPlatforms: job.params.targetPlatforms ?? null,
+          minMembers: job.params.minMembers ?? null,
+          maxMembers: job.params.maxMembers ?? null,
+          includeBroaderResults: job.params.includeBroaderResults ?? false,
+          dryRunRequested: job.params.dryRun ?? false,
+          potentialLeads: job.potentialLeads ?? null,
           countryFilterNotice: job.countryFilterNotice ?? null,
           startedAt: job.startedAt ? new Date(job.startedAt) : null,
           completedAt: job.completedAt ? new Date(job.completedAt) : null,
@@ -451,7 +732,10 @@ export class PostgresRepository implements LinkHunterRepository {
       }
     }
 
-    await db.update(schema.searchJobs).set(updateData).where(eq(schema.searchJobs.id, id));
+    await db
+      .update(schema.searchJobs)
+      .set(updateData)
+      .where(and(eq(schema.searchJobs.id, id), inArray(schema.searchJobs.status, ['queued', 'running'])));
   }
 
   /** Permanently delete a finished job, its results, and exclusively owned
@@ -532,10 +816,15 @@ export class PostgresRepository implements LinkHunterRepository {
         topics: (r.topics as any) || [],
         languages: (r.languages as any) || [],
         country: r.country ?? undefined,
+        targetPlatforms: r.targetPlatforms ?? undefined,
+        minMembers: r.minMembers ?? undefined,
+        maxMembers: r.maxMembers ?? undefined,
+        includeBroaderResults: r.includeBroaderResults ?? undefined,
         limit: r.searchLimit,
         depth: r.depth,
-        dryRun: r.status === 'dry_run_plan' || Boolean(r.plannedQueries),
+        dryRun: r.dryRunRequested ?? (r.status === 'dry_run_plan' || Boolean(r.plannedQueries)),
       },
+      potentialLeads: r.potentialLeads ?? undefined,
       mode: r.mode as any,
       status: r.status as any,
       progress: r.progress as any,
@@ -572,10 +861,15 @@ export class PostgresRepository implements LinkHunterRepository {
         topics: (r.topics as any) || [],
         languages: (r.languages as any) || [],
         country: r.country ?? undefined,
+        targetPlatforms: r.targetPlatforms ?? undefined,
+        minMembers: r.minMembers ?? undefined,
+        maxMembers: r.maxMembers ?? undefined,
+        includeBroaderResults: r.includeBroaderResults ?? undefined,
         limit: r.searchLimit,
         depth: r.depth,
-        dryRun: r.status === 'dry_run_plan' || Boolean(r.plannedQueries),
+        dryRun: r.dryRunRequested ?? (r.status === 'dry_run_plan' || Boolean(r.plannedQueries)),
       },
+      potentialLeads: r.potentialLeads ?? undefined,
       mode: r.mode as any,
       status: r.status as any,
       progress: r.progress as any,
@@ -596,7 +890,11 @@ export class PostgresRepository implements LinkHunterRepository {
 
   async saveResults(jobId: string, results: RankedInviteResult[]): Promise<void> {
     const db = getDbClient();
-    if (!db) return;
+    if (!db) throw new Error('Database client unavailable');
+    await db.transaction((tx) => this.writeResults(tx, jobId, results));
+  }
+
+  private async writeResults(db: ResultWriter, jobId: string, results: RankedInviteResult[]) {
 
     for (const res of results) {
       const cEvidence = res.countryEvidence || res.invite.community?.countryEvidence;
@@ -657,6 +955,7 @@ export class PostgresRepository implements LinkHunterRepository {
         .onConflictDoUpdate({
           target: schema.invites.code,
           set: {
+            communityId: res.invite.community?.id ?? undefined,
             status: res.invite.status,
             statusReason: res.invite.statusReason ?? null,
             lastCheckedAt: new Date(res.invite.lastVerifiedAt),
@@ -672,6 +971,8 @@ export class PostgresRepository implements LinkHunterRepository {
           inviteCode: res.invite.code,
           score: res.score,
           scoreBreakdown: res.scoreBreakdown,
+          resultSnapshot: res,
+          sourceSnapshot: res.sources,
           detectedTopics: res.detectedTopics,
           detectedLanguage: res.detectedLanguage,
           countryCode: cEvidence?.countryCode ?? null,
@@ -679,6 +980,7 @@ export class PostgresRepository implements LinkHunterRepository {
           countryEvidenceStatus: cEvidence?.status ?? 'unknown',
           countrySourceUrl: cEvidence?.sourceUrl ?? null,
           countrySupportingEvidence: cEvidence?.supportingEvidence ?? null,
+          countryVerifiedAt: cEvidence?.lastVerifiedAt ? new Date(cEvidence.lastVerifiedAt) : null,
         })
         .onConflictDoNothing();
 
@@ -686,7 +988,7 @@ export class PostgresRepository implements LinkHunterRepository {
       if (res.sources && res.sources.length > 0) {
         for (const src of res.sources) {
           const sourceUrl = src.sourceUrl || src.rawUrl;
-          const sourceId = Buffer.from(sourceUrl).toString('base64url').slice(0, 64) || `src_${Date.now()}`;
+          const sourceId = createHash('sha256').update(sourceUrl).digest('hex');
           await db
             .insert(schema.sources)
             .values({
@@ -695,13 +997,17 @@ export class PostgresRepository implements LinkHunterRepository {
               domain: src.sourceDomain ?? null,
               sourceType: src.provider || 'unknown',
             })
-            .onConflictDoNothing();
+            .onConflictDoNothing({ target: schema.sources.url });
 
+          const [storedSource] = await db
+            .select({ id: schema.sources.id })
+            .from(schema.sources)
+            .where(eq(schema.sources.url, sourceUrl));
           await db
             .insert(schema.inviteSources)
             .values({
               inviteCode: res.invite.code,
-              sourceId,
+              sourceId: storedSource.id,
               contextSnippet: src.contextSnippet ?? null,
             })
             .onConflictDoNothing();
@@ -724,6 +1030,34 @@ export class PostgresRepository implements LinkHunterRepository {
     }
   }
 
+  async getPreviouslySeen(job: SearchJob, results: RankedInviteResult[]): Promise<Set<string>> {
+    const db = getDbClient();
+    if (!db || results.length === 0) return new Set();
+    const guilds = results.flatMap(({ invite }) => (invite.community?.id ? [invite.community.id] : []));
+    const codes = [...new Set(results.flatMap((r) => [r.invite.code, ...(r.alternateInviteCodes ?? [])]))];
+    const snapshot = schema.searchJobResults.resultSnapshot;
+    const guild = sql<string | null>`case when ${snapshot} is null then ${schema.invites.communityId}
+      else ${snapshot} #>> '{invite,community,id}' end`;
+    const aliases = sql<string[]>`coalesce(${snapshot}->'alternateInviteCodes', '[]'::jsonb)`;
+    const rows = await db
+      .select({ code: schema.searchJobResults.inviteCode, guild, aliases })
+      .from(schema.searchJobResults)
+      .innerJoin(schema.searchJobs, eq(schema.searchJobResults.jobId, schema.searchJobs.id))
+      .innerJoin(schema.invites, eq(schema.searchJobResults.inviteCode, schema.invites.code))
+      .where(
+        and(
+          lt(schema.searchJobs.createdAt, new Date(job.createdAt)),
+          eq(schema.searchJobs.mode, job.mode),
+          or(
+            guilds.length > 0 ? inArray(guild, guilds) : sql`false`,
+            inArray(schema.searchJobResults.inviteCode, codes),
+            sql`jsonb_exists_any(${aliases}, array[${sql.join(codes.map((c) => sql`${c}`), sql`, `)}]::text[])`
+          )
+        )
+      );
+    return matchHistory(results, rows);
+  }
+
   async getJobResults(jobId: string): Promise<RankedInviteResult[]> {
     const db = getDbClient();
     if (!db) return [];
@@ -742,16 +1076,18 @@ export class PostgresRepository implements LinkHunterRepository {
 
     if (rows.length === 0) return [];
 
-    const inviteCodes = rows.map((r) => r.invite.code);
-    const sourceRows = await db
-      .select({
-        inviteCode: schema.inviteSources.inviteCode,
-        contextSnippet: schema.inviteSources.contextSnippet,
-        source: schema.sources,
-      })
-      .from(schema.inviteSources)
-      .innerJoin(schema.sources, eq(schema.inviteSources.sourceId, schema.sources.id))
-      .where(inArray(schema.inviteSources.inviteCode, inviteCodes));
+    const inviteCodes = rows.filter(({ result }) => result.sourceSnapshot === null).map(({ invite }) => invite.code);
+    const sourceRows = !inviteCodes.length
+      ? []
+      : await db
+          .select({
+            inviteCode: schema.inviteSources.inviteCode,
+            contextSnippet: schema.inviteSources.contextSnippet,
+            source: schema.sources,
+          })
+          .from(schema.inviteSources)
+          .innerJoin(schema.sources, eq(schema.inviteSources.sourceId, schema.sources.id))
+          .where(inArray(schema.inviteSources.inviteCode, inviteCodes));
 
     const sourcesByCode = new Map<string, DiscoveredInvite[]>();
     for (const sr of sourceRows) {
@@ -774,16 +1110,27 @@ export class PostgresRepository implements LinkHunterRepository {
     }
 
     return rows.map(({ result, invite, community }) => {
+      if (result.resultSnapshot) return result.resultSnapshot;
+
       const countryCode = result.countryCode || community?.countryCode || null;
       const countryName = result.countryName || community?.countryName || null;
-      const status = (result.countryEvidenceStatus || community?.countryEvidenceStatus || 'unknown') as any;
+      const status = (
+        result.countryEvidenceStatus && result.countryEvidenceStatus !== 'unknown'
+          ? result.countryEvidenceStatus
+          : community?.countryEvidenceStatus && community.countryEvidenceStatus !== 'unknown'
+            ? community.countryEvidenceStatus
+            : 'unknown'
+      ) as CountryEvidence['status'];
       const countryEvidence: CountryEvidence = {
-        countryCode,
-        countryName,
+        countryCode: status === 'unknown' ? null : countryCode,
+        countryName: status === 'unknown' ? null : countryName,
         status,
         sourceUrl: result.countrySourceUrl || community?.countrySourceUrl || null,
         supportingEvidence: result.countrySupportingEvidence || community?.countrySupportingEvidence || null,
-        lastVerifiedAt: (community?.countryVerifiedAt ? community.countryVerifiedAt.toISOString() : undefined) || invite.lastCheckedAt.toISOString(),
+        lastVerifiedAt:
+          result.countryVerifiedAt?.toISOString() ||
+          community?.countryVerifiedAt?.toISOString() ||
+          invite.lastCheckedAt.toISOString(),
       };
 
       return {
@@ -811,11 +1158,11 @@ export class PostgresRepository implements LinkHunterRepository {
           expiresAt: invite.expiresAt?.toISOString() ?? null,
           lastVerifiedAt: invite.lastCheckedAt.toISOString(),
         },
-        sources: sourcesByCode.get(invite.code) || [],
+        sources: result.sourceSnapshot ?? sourcesByCode.get(invite.code) ?? [],
         score: result.score,
         scoreBreakdown: result.scoreBreakdown as any,
         detectedTopics: (result.detectedTopics as any) || [],
-        detectedLanguage: (result.detectedLanguage as any) || 'en',
+        detectedLanguage: (result.detectedLanguage as any) || 'unknown',
         countryEvidence,
         isVerifiedFact: invite.status === 'valid',
       };
@@ -838,30 +1185,23 @@ export class PostgresRepository implements LinkHunterRepository {
   async getProviderStats(): Promise<Record<string, { requests: number; credits: number; errors: number }>> {
     const db = getDbClient();
     if (!db) {
-      return {
-        serper: { requests: 0, credits: 0, errors: 0 },
-        tavily: { requests: 0, credits: 0, errors: 0 },
-        mock: { requests: 0, credits: 0, errors: 0 },
-      };
+      return emptyUsage();
     }
 
-    const rows = await db.select().from(schema.providerUsage);
-    const stats: Record<string, { requests: number; credits: number; errors: number }> = {
-      serper: { requests: 0, credits: 0, errors: 0 },
-      tavily: { requests: 0, credits: 0, errors: 0 },
-      mock: { requests: 0, credits: 0, errors: 0 },
-    };
+    const rows = await db
+      .select({
+        provider: schema.providerUsage.provider,
+        requests: sql<number>`sum(${schema.providerUsage.requestCount})::int`,
+        credits: sql<number>`coalesce(sum(${schema.providerUsage.estimatedCostCredits}), 0)::int`,
+        errors: sql<number>`count(${schema.providerUsage.errorCategory})::int`,
+      })
+      .from(schema.providerUsage)
+      .where(sql`${schema.providerUsage.recordedAt} >= ${todayUTC}`)
+      .groupBy(schema.providerUsage.provider);
 
-    for (const r of rows) {
-      const p = r.provider;
-      if (!stats[p]) {
-        stats[p] = { requests: 0, credits: 0, errors: 0 };
-      }
-      stats[p].requests += r.requestCount;
-      stats[p].credits += r.estimatedCostCredits ?? 0;
-      if (r.errorCategory) {
-        stats[p].errors += 1;
-      }
+    const stats = emptyUsage();
+    for (const { provider, requests, credits, errors } of rows) {
+      stats[provider] = { requests, credits, errors };
     }
 
     return stats;

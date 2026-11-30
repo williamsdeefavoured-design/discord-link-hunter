@@ -12,8 +12,10 @@ import {
 import { getConfig } from '@discord-link-hunter/config';
 import {
   canonicalizeDiscordInvite,
-  isAfricanCountry,
+  DEFAULT_MEMBER_RANGE,
+  getSelectableCountries,
   LanguageCode,
+  MAX_MEMBER_BOUND,
   RankedInviteResult,
   SearchJob,
   SUPPORTED_LANGUAGES,
@@ -222,7 +224,7 @@ export async function handleButtonInteraction(
   try {
     const repo = getRepository();
     const job = await repo.getJob(jobId);
-    const allResults = job?.results || [];
+    const allResults = (job?.results || []).filter((r) => r.scoreBreakdown.preferenceMatch !== false);
     const allExcluded = job?.excludedResults || [];
 
     if (!job && allResults.length === 0 && allExcluded.length === 0) {
@@ -316,8 +318,27 @@ export const slashCommands = [
           { name: 'Spanish (es)', value: 'es' },
           { name: 'Portuguese (pt)', value: 'pt' },
           { name: 'French (fr)', value: 'fr' },
-          { name: 'Arabic (ar)', value: 'ar' }
+          { name: 'Arabic (ar)', value: 'ar' },
+          { name: 'Italian (it)', value: 'it' },
+          { name: 'Turkish (tr)', value: 'tr' },
+          { name: 'Dutch (nl)', value: 'nl' }
         )
+    )
+    .addIntegerOption((opt) =>
+      opt
+        .setName('min_members')
+        .setDescription('Minimum members (default 800)')
+        .setRequired(false)
+        .setMinValue(0)
+        .setMaxValue(MAX_MEMBER_BOUND)
+    )
+    .addIntegerOption((opt) =>
+      opt
+        .setName('max_members')
+        .setDescription('Maximum members (default 5000)')
+        .setRequired(false)
+        .setMinValue(0)
+        .setMaxValue(MAX_MEMBER_BOUND)
     )
     .addIntegerOption((opt) =>
       opt
@@ -566,11 +587,18 @@ export async function handleInteraction(
       Math.min(interaction.options.getInteger('limit') || 5, 20)
     );
 
+    const minMembers = interaction.options.getInteger('min_members') ?? DEFAULT_MEMBER_RANGE.minMembers;
+    const maxMembers = interaction.options.getInteger('max_members') ?? DEFAULT_MEMBER_RANGE.maxMembers;
+    if (maxMembers < minMembers) {
+      await interaction.editReply({ content: 'Maximum membership must be at least the minimum.' });
+      return;
+    }
+
     const countryParam = interaction.options.getString('country')?.trim().toUpperCase();
     if (countryParam && countryParam !== 'ALL') {
-      if (isAfricanCountry(countryParam)) {
+      if (!getSelectableCountries().some(({ code }) => code === countryParam)) {
         await interaction.editReply({
-          content: `❌ Country \`${countryParam}\` is in Africa and is excluded from this project.`,
+          content: `❌ Country \`${countryParam}\` is unavailable. Enter a selectable ISO country code or ALL.`,
         });
         return;
       }
@@ -585,6 +613,8 @@ export async function handleInteraction(
     const job = await queue.createJob(
       {
         topics: [topic],
+        minMembers,
+        maxMembers,
         languages: [language],
         country: countryParam && countryParam !== 'ALL' ? countryParam : undefined,
         limit,
@@ -618,7 +648,7 @@ export async function handleInteraction(
     }
 
     // Default main community results to active, valid invitations
-    const allResults = finishedJob.results;
+    const allResults = finishedJob.results.filter((r) => r.scoreBreakdown.preferenceMatch !== false);
     const validResults = allResults.filter((r) => r.invite.status === 'valid');
     const excludedCount = allResults.length - validResults.length;
     const displayResults = validResults;
@@ -744,7 +774,7 @@ export async function handleInteraction(
       await interaction.editReply({ content: '❌ Job not found or permanently deleted: ' + jobId });
       return;
     }
-    const results = job.results || [];
+    const results = (job.results || []).filter((r) => r.scoreBreakdown.preferenceMatch !== false);
     const excludedResults = job.excludedResults || [];
 
     if (results.length === 0 && excludedResults.length === 0) {

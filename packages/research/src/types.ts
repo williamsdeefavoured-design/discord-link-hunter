@@ -24,6 +24,7 @@ export interface SearchProviderOptions {
   language?: LanguageCode;
   country?: string;
   depth?: number;
+  signal?: AbortSignal;
 }
 
 export interface SearchProvider {

@@ -3,7 +3,6 @@ import {
   getCountryName,
   getSynonymsForTopic,
   LanguageCode,
-  ResearchSourceConfig,
   SearchJobParams,
   SourceRegistry,
   TradingTopic,
@@ -24,7 +23,20 @@ export class QueryPlanner {
     this.sourceRegistry = sourceRegistry || getDefaultSourceRegistry();
   }
 
-  generatePlan(params: SearchJobParams): QueryPlanItem[] {
+  planLead(lead: { title: string; sourceUrl: string; language: LanguageCode; topic: TradingTopic }): QueryPlanItem | undefined {
+    const host = new URL(lead.sourceUrl).hostname;
+    const title = lead.title.match(/[\p{L}\p{N}]+/gu)?.slice(0, 7).join(' ');
+    if (!title) return;
+    return {
+      query: `site:${host} "${title}" ("discord.gg" OR "discord.com/invite")`,
+      topic: lead.topic,
+      language: lead.language,
+      priority: 1,
+      platform: this.sourceRegistry.identifySource(host)?.id,
+    };
+  }
+
+  generatePlan(params: SearchJobParams, maxQueries = this.maxQueries): QueryPlanItem[] {
     const planned: QueryPlanItem[] = [];
     const seenQueries = new Set<string>();
 
@@ -40,7 +52,17 @@ export class QueryPlanner {
     // Build planned source targets based on budget and platform selection
     const targetsToUse: PlannedSourceTarget[] = [];
 
-    if (targetPlatforms) {
+    // Keep source grouping stable when the orchestrator requests more queries.
+    const sourceBudget = params.depth >= 5 ? maxQueries : this.maxQueries;
+    if (targetPlatforms && activeSources.length > sourceBudget && sourceBudget > 0) {
+      for (let index = 0; index < sourceBudget; index++) {
+        const group = activeSources.filter((_, i) => i % sourceBudget === index);
+        targetsToUse.push({
+          operator: '(' + group.map((source) => source.searchOperatorTemplate).join(' OR ') + ')',
+          platform: group.map((source) => source.id).join(','),
+        });
+      }
+    } else if (targetPlatforms) {
       // User explicitly requested specific platforms
       for (const src of activeSources) {
         targetsToUse.push({
@@ -48,7 +70,7 @@ export class QueryPlanner {
           platform: src.id,
         });
       }
-    } else if (this.maxQueries >= activeSources.length + 1) {
+    } else if (sourceBudget >= activeSources.length + 1) {
       // Full budget mode (>= 11 queries): Generate dedicated individual query per platform
       targetsToUse.push({ operator: null, platform: 'general_web' });
       for (const src of activeSources) {
@@ -58,9 +80,7 @@ export class QueryPlanner {
         });
       }
     } else {
-      // Compact budget mode (< 11 queries, e.g. 4 queries):
-      // Group the 10 platforms into compound queries using site: OR operators so that
-      // all 10 platform categories receive search coverage without exceeding the budget.
+      // Group indexed sources to preserve coverage within the query budget.
       targetsToUse.push({ operator: null, platform: 'general_web' });
       targetsToUse.push({
         operator: '(site:reddit.com OR site:x.com OR site:twitter.com)',
@@ -75,6 +95,14 @@ export class QueryPlanner {
           '(site:substack.com OR site:patreon.com OR site:medium.com OR site:quora.com OR site:wordpress.com)',
         platform: 'substack,patreon,medium,quora,trading_blogs',
       });
+      const directories = activeSources.filter((source) =>
+        ['disboard', 'discadia', 'top_gg', 'discord_me', 'discord_discovery'].includes(source.id));
+      if (directories.length) {
+        targetsToUse.push({
+          operator: '(' + directories.map((source) => source.searchOperatorTemplate).join(' OR ') + ')',
+          platform: directories.map((source) => source.id).join(','),
+        });
+      }
     }
 
     // Distribute across targets and synonyms without spending the entire query
@@ -88,39 +116,43 @@ export class QueryPlanner {
       education: 'trading education',
     };
 
-    for (const lang of languages) {
-      for (const topic of topics) {
-        const localized = getSynonymsForTopic(topic, lang);
-        const variants = Array.from(new Set([
-          localized[0], globalTopicTerm[topic], ...localized.slice(1, 4),
-        ].filter((value): value is string => Boolean(value))));
+    // Rotate languages across topics so the first pass covers both selections.
+    const combinations = Array.from({ length: languages.length * topics.length }, (_, index) => {
+      const topic = topics[index % topics.length];
+      const language = languages[(Math.floor(index / topics.length) + index % topics.length) % languages.length];
+      const localized = getSynonymsForTopic(topic, language);
+      const variants = [...new Set([localized[0], globalTopicTerm[topic], ...localized.slice(1, 4)])]
+        .filter((value): value is string => Boolean(value));
+      return { language, topic, variants };
+    });
+    const maxVariants = Math.max(...combinations.map(({ variants }) => variants.length));
 
-        // Each pass visits EVERY source category, with a different search term.
-        // A 4-query job therefore covers all 4 broad source groups and no more.
-        for (let round = 0; round < variants.length; round++) {
-          for (let targetIndex = 0; targetIndex < targetsToUse.length; targetIndex++) {
-            if (planned.length >= this.maxQueries) return planned;
-            const target = targetsToUse[targetIndex];
-            const synonym = variants[(round + targetIndex) % variants.length];
-            // Public posts often say "Discord" without printing the invite in
-            // indexed text; don't require "discord.gg/" for every platform.
-            const discordTerm = target.operator === null || targetIndex === 1
-              ? '"discord.gg/"'
-              : '"discord"';
-            const query = target.operator === null
-              ? (countryName ? `"${synonym}" "${countryName}" ${discordTerm}` : `"${synonym}" ${discordTerm}`)
-              : `${target.operator} "${synonym}" ${discordTerm}`;
-            if (seenQueries.has(query)) continue;
-            seenQueries.add(query);
-            planned.push({
-              query,
-              topic,
-              language: lang,
-              priority: planned.length + 1,
-              platform: target.platform,
-            });
-          }
-        }
+    const inviteIntents = params.depth >= 5 ? ['', 'invite', 'join', 'discord.gg'] : [''];
+    const roundsPerIntent = combinations.length * maxVariants;
+    for (let round = 0; round < roundsPerIntent * inviteIntents.length; round++) {
+      for (const [targetIndex, target] of targetsToUse.entries()) {
+        if (planned.length >= maxQueries) return planned;
+        const combination = combinations[(round + targetIndex) % combinations.length];
+        const variantIndex = Math.floor((round % roundsPerIntent) / combinations.length);
+        if (variantIndex >= combination.variants.length) continue;
+        const synonym = combination.variants[(variantIndex + targetIndex) % combination.variants.length];
+        const discordTerm = target.operator === null && round === 0
+          ? '(site:discord.gg OR site:discord.com/invite)'
+          : '"discord"';
+        const countryTerm = countryName && (target.operator === null || round === 0 || round % 2 === 0)
+          ? ['"' + countryName + '"']
+          : [];
+        const query = [target.operator, '"' + synonym + '"', ...countryTerm, discordTerm, inviteIntents[Math.floor(round / roundsPerIntent)]].filter(Boolean).join(' ');
+        const key = combination.language + ':' + query;
+        if (seenQueries.has(key)) continue;
+        seenQueries.add(key);
+        planned.push({
+          query,
+          topic: combination.topic,
+          language: combination.language,
+          priority: planned.length + 1,
+          platform: target.platform,
+        });
       }
     }
 

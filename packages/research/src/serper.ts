@@ -1,10 +1,12 @@
 import { ProviderSearchResult, SearchProvider, SearchProviderOptions } from './types.js';
+import { retryAfterSeconds as parseRetryAfter } from '@discord-link-hunter/core';
 
 export class SerperAdapter implements SearchProvider {
   name: 'serper' = 'serper';
   private apiKey: string;
   private dailyCap: number;
   private requestCount = 0;
+  private usageDate = new Date().toISOString().slice(0, 10);
   private fetchFn: typeof fetch;
 
   constructor(apiKey: string, dailyCap = 50, fetchFn: typeof fetch = fetch) {
@@ -14,10 +16,15 @@ export class SerperAdapter implements SearchProvider {
   }
 
   isAvailable(): boolean {
-    return Boolean(this.apiKey) && this.requestCount < this.dailyCap;
+    return Boolean(this.apiKey) && this.getDailyRequestCount() < this.dailyCap;
   }
 
   getDailyRequestCount(): number {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== this.usageDate) {
+      this.usageDate = today;
+      this.requestCount = 0;
+    }
     return this.requestCount;
   }
 
@@ -26,7 +33,7 @@ export class SerperAdapter implements SearchProvider {
       throw new Error('Serper API key is not configured');
     }
 
-    if (this.requestCount >= this.dailyCap) {
+    if (this.getDailyRequestCount() >= this.dailyCap) {
       throw new Error(`Serper daily cap reached (${this.dailyCap} requests)`);
     }
 
@@ -42,6 +49,9 @@ export class SerperAdapter implements SearchProvider {
       pt: { gl: 'br', hl: 'pt' },
       fr: { gl: 'fr', hl: 'fr' },
       ar: { gl: 'sa', hl: 'ar' },
+      it: { gl: 'it', hl: 'it' },
+      tr: { gl: 'tr', hl: 'tr' },
+      nl: { gl: 'nl', hl: 'nl' },
     };
 
     const locale = (options.language && langMap[options.language]) || { gl: 'us', hl: 'en' };
@@ -49,13 +59,15 @@ export class SerperAdapter implements SearchProvider {
     try {
       const res = await this.fetchFn('https://google.serper.dev/search', {
         method: 'POST',
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+        redirect: 'error',
         headers: {
           'X-API-KEY': this.apiKey,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           q: query,
-          gl: locale.gl,
+          gl: options.country && /^[a-z]{2}$/i.test(options.country) ? options.country.toLowerCase() : locale.gl,
           hl: locale.hl,
           num: limit,
         }),
@@ -64,23 +76,16 @@ export class SerperAdapter implements SearchProvider {
       const statusCode = res.status;
       const durationMs = Date.now() - start;
 
-      let retryAfterSeconds: number | undefined;
-      const retryHeader = res.headers?.get ? res.headers.get('retry-after') : undefined;
-      if (retryHeader) {
-        const parsed = parseInt(retryHeader, 10);
-        if (!isNaN(parsed)) {
-          retryAfterSeconds = parsed;
-        }
-      }
+      const retryAfterSeconds = parseRetryAfter(res.headers?.get?.('retry-after'));
 
-      if (statusCode === 401 || statusCode === 403) {
+      if ([401, 402, 403, 432, 433].includes(statusCode)) {
         return {
           provider: 'serper',
           query,
           items: [],
           statusCode,
           durationMs,
-          error: `Serper authentication failure (${statusCode}): invalid or forbidden credentials`,
+          error: `Serper access or account limit (${statusCode})`,
           isPermanentError: true,
         };
       }
@@ -114,13 +119,14 @@ export class SerperAdapter implements SearchProvider {
           statusCode,
           durationMs,
           error: `Serper HTTP error ${statusCode}${reason ? `: ${reason}` : ''}`,
+          retryAfterSeconds,
         };
       }
 
       const data = (await res.json()) as any;
       const organic = Array.isArray(data.organic) ? data.organic : [];
 
-      const items = organic.map((item: any) => ({
+      const items = organic.slice(0, limit).map((item: any) => ({
         title: String(item.title || ''),
         url: String(item.link || ''),
         snippet: String(item.snippet || ''),
@@ -135,16 +141,16 @@ export class SerperAdapter implements SearchProvider {
         statusCode: 200,
         durationMs,
       };
-    } catch (err: any) {
+    } catch {
+      options.signal?.throwIfAborted();
       return {
         provider: 'serper',
         query,
         items: [],
-        statusCode: 500,
+        statusCode: 0,
         durationMs: Date.now() - start,
-        error: `Serper network error: ${err.message || 'unknown'}`,
+        error: 'Serper request timed out or could not connect',
       };
     }
   }
 }
-

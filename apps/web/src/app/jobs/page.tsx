@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   ListFilter,
@@ -16,8 +16,11 @@ import {
   Info,
   Play,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { SearchJob } from '@discord-link-hunter/core';
+import { DiscoveryProgress } from '../../components/DiscoveryProgress';
 import { apiFetch } from '../../lib/api';
 
 export default function JobsPage() {
@@ -31,6 +34,9 @@ export default function JobsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [executingJob, setExecutingJob] = useState<SearchJob | null>(null);
   const [executionLoading, setExecutionLoading] = useState(false);
+
+  const PAGE_SIZE = 20;
+  const [currentPage, setCurrentPage] = useState(1);
 
   const fetchJobs = async () => {
     try {
@@ -57,8 +63,9 @@ export default function JobsPage() {
 
   const handleCancel = async (jobId: string) => {
     try {
-      await apiFetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
-      fetchJobs();
+      const reply = await apiFetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+      if (!reply.ok) setErrorMessage(reply.error || 'Cancellation could not be confirmed');
+      else await fetchJobs();
     } catch (err) {
       console.error('Failed to cancel job:', err);
     }
@@ -84,7 +91,25 @@ export default function JobsPage() {
     }
   };
 
-  const visibleJobs = showOldJobs ? jobs : jobs.filter((job) => job.mode === 'live' && !job.isSimulated);
+  const visibleJobs = useMemo(
+    () => (showOldJobs ? jobs : jobs.filter((job) => job.mode === 'live' && !job.isSimulated)),
+    [jobs, showOldJobs],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(visibleJobs.length / PAGE_SIZE));
+
+  // Reset to page 1 when the filtered list or filter toggle changes.
+  useEffect(() => {
+    setCurrentPage((prev) => {
+      const clampedMax = Math.max(1, Math.ceil(visibleJobs.length / PAGE_SIZE));
+      return prev > clampedMax ? clampedMax : 1;
+    });
+  }, [visibleJobs.length, showOldJobs]);
+
+  const paginatedJobs = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return visibleJobs.slice(start, start + PAGE_SIZE);
+  }, [visibleJobs, currentPage]);
 
   const handlePermanentDelete = async () => {
     if (!deleteTarget || typedJobId !== deleteTarget.id || deleting) return;
@@ -208,11 +233,11 @@ export default function JobsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {visibleJobs.map((job) => {
-            const pct =
-              job.progress.queriesPlanned > 0
-                ? Math.round((job.progress.queriesExecuted / job.progress.queriesPlanned) * 100)
-                : 0;
+          {paginatedJobs.map((job) => {
+            const stage = job.progress.stage;
+            const stageLabel = stage === 'widening' ? 'Expanding search'
+              : stage === 'verifying' ? 'Checking invites'
+              : stage === 'saving' ? 'Saving results' : 'Searching sources';
 
             return (
               <div
@@ -220,8 +245,8 @@ export default function JobsPage() {
                 className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center space-x-3">
-                    <span className="font-mono text-sm font-semibold text-white">{job.id}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-all font-mono text-sm font-semibold text-white">{job.id}</span>
                     {getStatusBadge(job.status)}
                     {job.mode === 'live' && !job.isSimulated ? (
                       <span className="text-[11px] px-2 py-0.5 rounded font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
@@ -234,7 +259,7 @@ export default function JobsPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {job.status === 'running' && (
                       <button
                         onClick={() => handleCancel(job.id)}
@@ -319,46 +344,8 @@ export default function JobsPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs text-slate-400 font-mono">
-                    <span>
-                      Queries: {job.progress.queriesAttempted ?? job.progress.queriesExecuted} / {job.progress.queriesPlanned}
-                      {job.progress.queriesFailed > 0 && (
-                        <span className="text-rose-400 ml-2">({job.progress.queriesFailed} failed)</span>
-                      )}
-                    </span>
-                    <span>{pct}%</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-indigo-500 rounded-full transition-all duration-300"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-800/60 text-xs">
-                  <div>
-                    <span className="text-slate-500">URLs Discovered:</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.urlsDiscovered}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Unique Invites:</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.uniqueInvites ?? job.progress.invitesExtracted}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Checked / Verified:</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.invitesChecked ?? job.progress.invitesVerified}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Valid Active:</span>{' '}
-                    <span className="font-mono text-emerald-400 font-bold">{job.progress.validInvites ?? job.progress.validInvitesFound}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Invalid / Expired:</span>{' '}
-                    <span className="font-mono text-rose-400 font-bold">{job.progress.invalidInvites ?? 0}</span>
-                  </div>
-                </div>
+                {job.status === 'running' && <p className="text-xs text-slate-400">{stageLabel}</p>}
+                <DiscoveryProgress progress={job.progress} />
 
                 {job.errorDetails && (
                   <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
@@ -371,7 +358,7 @@ export default function JobsPage() {
                     <div className="font-semibold">Provider Diagnostics:</div>
                     {job.progress.providerErrors.map((err, i) => (
                       <div key={i}>
-                        [{err.provider}] {err.error}
+                        [{err.provider}] {err.error}{err.query && <span className="block break-words text-slate-400">{err.query}</span>}
                       </div>
                     ))}
                   </div>
@@ -379,6 +366,84 @@ export default function JobsPage() {
               </div>
             );
           })}
+
+          {/* Pagination controls — only shown when more than one page */}
+          {totalPages > 1 && (
+            <div className="flex flex-col items-center gap-3 pt-2">
+              {/* Count label */}
+              <p className="text-xs text-slate-400">
+                Showing{' '}
+                <span className="text-slate-200 font-medium">
+                  {(currentPage - 1) * PAGE_SIZE + 1}–
+                  {Math.min(currentPage * PAGE_SIZE, visibleJobs.length)}
+                </span>{' '}
+                of{' '}
+                <span className="text-slate-200 font-medium">{visibleJobs.length}</span>{' '}
+                jobs
+              </p>
+
+              {/* Controls row */}
+              <div className="flex items-center gap-1.5">
+                {/* Previous */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Previous
+                </button>
+
+                {/* Page number buttons */}
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                  // Always show first, last, current, and neighbours; collapse the rest with an ellipsis.
+                  const isEdge = page === 1 || page === totalPages;
+                  const isNear = Math.abs(page - currentPage) <= 1;
+                  if (!isEdge && !isNear) {
+                    // Render a single ellipsis placeholder per gap, not one per skipped page.
+                    const prevPage = page - 1;
+                    const prevIsEdgeOrNear = prevPage === 1 || Math.abs(prevPage - currentPage) <= 1;
+                    if (!prevIsEdgeOrNear) return null;
+                    return (
+                      <span key={`ellipsis-${page}`} className="px-2 text-slate-600 text-xs select-none">
+                        …
+                      </span>
+                    );
+                  }
+                  return (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={`min-w-[2rem] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${
+                        page === currentPage
+                          ? 'border-indigo-500 bg-indigo-600 text-white'
+                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:text-white'
+                      }`}
+                      aria-label={`Page ${page}`}
+                      aria-current={page === currentPage ? 'page' : undefined}
+                    >
+                      {page}
+                    </button>
+                  );
+                })}
+
+                {/* Next */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  aria-label="Next page"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { InMemoryRepository, JobQueueManager } from '../packages/db/src/index.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { InMemoryRepository, JobQueueManager, PostgresRepository } from '../packages/db/src/index.js';
+import * as dbClient from '../packages/db/src/client.js';
 
 describe('Database Repositories & Job Queue State Machine', () => {
   it('manages job lifecycle: queued -> running -> completed', async () => {
@@ -64,6 +65,135 @@ describe('Database Repositories & Job Queue State Machine', () => {
     expect(stats.serper.requests).toBe(initialRequests + 5);
     expect(stats.serper.credits).toBe(initialCredits + 5);
     expect(stats.serper.errors).toBe(initialErrors + 1);
+  });
+});
+
+describe('PostgresRepository.getJobResults legacy countryEvidenceStatus fallback', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function mockJoinRows(rows: any[]) {
+    const mockDb = {
+      select: vi.fn().mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockResolvedValue(rows),
+              }),
+            }),
+          }),
+        }),
+      })),
+    };
+    vi.spyOn(dbClient, 'getDbClient').mockReturnValue(mockDb as any);
+  }
+
+  function makeLegacyRow(
+    code: string,
+    resultStatus: string | null,
+    communityStatus: string | null
+  ) {
+    const now = new Date('2026-11-30T12:00:00.000Z');
+    return {
+      result: {
+        id: `job-legacy_${code}`,
+        jobId: 'job-legacy',
+        inviteCode: code,
+        score: 80,
+        scoreBreakdown: {
+          topicRelevance: 30,
+          inviteValidity: 20,
+          languageMatch: 15,
+          sourceCredibility: 5,
+          freshness: 5,
+          activitySignal: 5,
+          total: 80,
+          explanations: [],
+        },
+        resultSnapshot: null,
+        sourceSnapshot: [],
+        detectedTopics: ['forex'],
+        detectedLanguage: 'en',
+        countryCode: 'GB',
+        countryName: 'United Kingdom',
+        countryEvidenceStatus: resultStatus,
+        countrySourceUrl: 'https://example.co.uk',
+        countrySupportingEvidence: 'Domain evidence',
+        countryVerifiedAt: null,
+        isSimulated: false,
+        createdAt: now,
+      },
+      invite: {
+        code,
+        canonicalUrl: `https://discord.gg/${code}`,
+        status: 'valid',
+        statusReason: 'Valid',
+        communityId: `guild-${code}`,
+        channelId: null,
+        channelName: null,
+        inviterUsername: null,
+        expiresAt: null,
+        lastCheckedAt: now,
+        createdAt: now,
+      },
+      community: {
+        id: `guild-${code}`,
+        name: `Community ${code}`,
+        description: null,
+        detectedLanguage: 'en',
+        topics: ['forex'],
+        memberCount: 1000,
+        presenceCount: 100,
+        icon: null,
+        banner: null,
+        splash: null,
+        countryCode: 'GB',
+        countryName: 'United Kingdom',
+        countryEvidenceStatus: communityStatus,
+        countrySourceUrl: 'https://example.co.uk',
+        countrySupportingEvidence: 'Domain evidence',
+        countryVerifiedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      },
+    };
+  }
+
+  it('uses community verified status when result status is unknown', async () => {
+    mockJoinRows([makeLegacyRow('code-verified', 'unknown', 'verified')]);
+    const repo = new PostgresRepository();
+    const results = await repo.getJobResults('job-legacy');
+
+    expect(results).toHaveLength(1);
+    expect(results[0].countryEvidence?.status).toBe('verified');
+    expect(results[0].countryEvidence?.countryCode).toBe('GB');
+    expect(typeof results[0].countryEvidence?.lastVerifiedAt).toBe('string');
+  });
+
+  it('preserves publicly_self_declared result status', async () => {
+    mockJoinRows([makeLegacyRow('code-declared', 'publicly_self_declared', 'unknown')]);
+    const repo = new PostgresRepository();
+    const results = await repo.getJobResults('job-legacy');
+
+    expect(results).toHaveLength(1);
+    expect(results[0].countryEvidence?.status).toBe('publicly_self_declared');
+  });
+
+  it('returns unknown when both result and community statuses are unknown or missing', async () => {
+    mockJoinRows([
+      makeLegacyRow('code-both-unknown', 'unknown', 'unknown'),
+      makeLegacyRow('code-both-missing', null, null),
+    ]);
+    const repo = new PostgresRepository();
+    const results = await repo.getJobResults('job-legacy');
+
+    expect(results).toHaveLength(2);
+    expect(results[0].countryEvidence?.status).toBe('unknown');
+    expect(results[0].countryEvidence?.countryCode).toBeNull();
+    expect(results[1].countryEvidence?.status).toBe('unknown');
+    expect(results[1].countryEvidence?.countryCode).toBeNull();
   });
 });
 

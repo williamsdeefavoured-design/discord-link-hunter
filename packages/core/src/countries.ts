@@ -64,6 +64,8 @@ export const AFRICAN_COUNTRY_CODES = new Set<string>([
   'RE', // Réunion
   'YT', // Mayotte
   'SH', // Saint Helena
+  'IO', // British Indian Ocean Territory
+  'TF', // French Southern Territories
 ]);
 
 /**
@@ -74,77 +76,18 @@ export interface CountryDefinition {
   name: string;
 }
 
+const ISO_COUNTRY_CODES = new Set(
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ')
+);
+const countryDisplayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
 /**
  * Standardized non-African ISO 3166-1 alpha-2 countries.
  */
-export const NON_AFRICAN_COUNTRIES: CountryDefinition[] = [
-  { code: 'US', name: 'United States' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'AU', name: 'Australia' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'FR', name: 'France' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'BR', name: 'Brazil' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'JP', name: 'Japan' },
-  { code: 'CH', name: 'Switzerland' },
-  { code: 'NL', name: 'Netherlands' },
-  { code: 'AE', name: 'United Arab Emirates' },
-  { code: 'SG', name: 'Singapore' },
-  { code: 'MX', name: 'Mexico' },
-  { code: 'AR', name: 'Argentina' },
-  { code: 'CO', name: 'Colombia' },
-  { code: 'CL', name: 'Chile' },
-  { code: 'PE', name: 'Peru' },
-  { code: 'PT', name: 'Portugal' },
-  { code: 'AT', name: 'Austria' },
-  { code: 'BE', name: 'Belgium' },
-  { code: 'SE', name: 'Sweden' },
-  { code: 'NO', name: 'Norway' },
-  { code: 'DK', name: 'Denmark' },
-  { code: 'FI', name: 'Finland' },
-  { code: 'IE', name: 'Ireland' },
-  { code: 'NZ', name: 'New Zealand' },
-  { code: 'PL', name: 'Poland' },
-  { code: 'CZ', name: 'Czech Republic' },
-  { code: 'GR', name: 'Greece' },
-  { code: 'TR', name: 'Turkey' },
-  { code: 'IN', name: 'India' },
-  { code: 'KR', name: 'South Korea' },
-  { code: 'HK', name: 'Hong Kong' },
-  { code: 'TW', name: 'Taiwan' },
-  { code: 'MY', name: 'Malaysia' },
-  { code: 'ID', name: 'Indonesia' },
-  { code: 'TH', name: 'Thailand' },
-  { code: 'PH', name: 'Philippines' },
-  { code: 'VN', name: 'Vietnam' },
-  { code: 'SA', name: 'Saudi Arabia' },
-  { code: 'QA', name: 'Qatar' },
-  { code: 'KW', name: 'Kuwait' },
-  { code: 'BH', name: 'Bahrain' },
-  { code: 'OM', name: 'Oman' },
-  { code: 'IL', name: 'Israel' },
-  { code: 'CY', name: 'Cyprus' },
-  { code: 'MT', name: 'Malta' },
-  { code: 'LU', name: 'Luxembourg' },
-  { code: 'IS', name: 'Iceland' },
-  { code: 'EE', name: 'Estonia' },
-  { code: 'LV', name: 'Latvia' },
-  { code: 'LT', name: 'Lithuania' },
-  { code: 'HU', name: 'Hungary' },
-  { code: 'RO', name: 'Romania' },
-  { code: 'BG', name: 'Bulgaria' },
-  { code: 'HR', name: 'Croatia' },
-  { code: 'RS', name: 'Serbia' },
-  { code: 'SK', name: 'Slovakia' },
-  { code: 'SI', name: 'Slovenia' },
-  { code: 'UA', name: 'Ukraine' },
-  { code: 'UY', name: 'Uruguay' },
-  { code: 'PA', name: 'Panama' },
-  { code: 'CR', name: 'Costa Rica' },
-  { code: 'DO', name: 'Dominican Republic' },
-];
+export const NON_AFRICAN_COUNTRIES: CountryDefinition[] = [...ISO_COUNTRY_CODES]
+  .filter((code) => !AFRICAN_COUNTRY_CODES.has(code))
+  .map((code) => ({ code, name: countryDisplayNames.of(code) ?? code }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
 /**
  * Returns whether a given ISO country code belongs to Africa.
@@ -170,27 +113,9 @@ export function getSelectableCountries(): CountryDefinition[] {
  * Resolves an ISO country code to its official name.
  */
 export function getCountryName(code: string): string | null {
-  if (!code || code === 'all') return null;
+  if (!code || code.trim().toLowerCase() === 'all') return null;
   const upper = code.trim().toUpperCase();
-  const match = NON_AFRICAN_COUNTRIES.find((c) => c.code === upper);
-  if (match) return match.name;
-
-  // Recognized African country names for classification / exclusion
-  const africanNames: Record<string, string> = {
-    DZ: 'Algeria', AO: 'Angola', BJ: 'Benin', BW: 'Botswana', BF: 'Burkina Faso',
-    BI: 'Burundi', CV: 'Cabo Verde', CM: 'Cameroon', CF: 'Central African Republic',
-    TD: 'Chad', KM: 'Comoros', CG: 'Congo', CD: 'DR Congo', CI: "Côte d'Ivoire",
-    DJ: 'Djibouti', EG: 'Egypt', GQ: 'Equatorial Guinea', ER: 'Eritrea', SZ: 'Eswatini',
-    ET: 'Ethiopia', GA: 'Gabon', GM: 'Gambia', GH: 'Ghana', GN: 'Guinea',
-    GW: 'Guinea-Bissau', KE: 'Kenya', LS: 'Lesotho', LR: 'Liberia', LY: 'Libya',
-    MG: 'Madagascar', MW: 'Malawi', ML: 'Mali', MR: 'Mauritania', MU: 'Mauritius',
-    MA: 'Morocco', MZ: 'Mozambique', NA: 'Namibia', NE: 'Niger', NG: 'Nigeria',
-    RW: 'Rwanda', ST: 'Sao Tome and Principe', SN: 'Senegal', SC: 'Seychelles',
-    SL: 'Sierra Leone', SO: 'Somalia', ZA: 'South Africa', SS: 'South Sudan',
-    SD: 'Sudan', TZ: 'Tanzania', TG: 'Togo', TN: 'Tunisia', UG: 'Uganda',
-    ZM: 'Zambia', ZW: 'Zimbabwe',
-  };
-  return africanNames[upper] || null;
+  return ISO_COUNTRY_CODES.has(upper) ? countryDisplayNames.of(upper) ?? null : null;
 }
 
 /**
@@ -247,6 +172,15 @@ interface SelfDeclarationPattern {
   name: string;
   description: string;
 }
+
+const LOCALIZED_DECLARATIONS: Record<string, RegExp> = {
+  SA: /(?:مجتمعنا|خادمنا|سيرفرنا|مجموعتنا) (?:مقره(?:ا)?|يقع|تقع) في (?:المملكة العربية السعودية|السعودية)(?![\p{L}])/u,
+  FR: /(?:notre communauté|notre serveur|nous sommes) (?:est )?basé(?:e|s|es)? (?:en France|à Paris)\b/iu,
+  DE: /(?:unsere (?:Trading[- ]Community|Community|Gruppe)|unser Server) (?:hat (?:ihren|seinen) Sitz in|ist in) Deutschland\b/iu,
+  ES: /nuestr[ao] (?:comunidad|servidor) (?:está )?basad[ao] en España\b/iu,
+  BR: /noss[ao] (?:comunidade|servidor) (?:é )?(?:sediad[ao]|basead[ao]) no Brasil\b/iu,
+  PT: /noss[ao] (?:comunidade|servidor) (?:é )?(?:sediad[ao]|basead[ao]) em Portugal\b/iu,
+};
 
 const PUBLIC_SELF_DECLARATION_PATTERNS: SelfDeclarationPattern[] = [
   // United Kingdom
@@ -412,6 +346,32 @@ export function detectCountryEvidence(
         };
       }
     }
+
+    const englishClaims = serverText.match(
+      /\b(?:we are|our (?:trading )?(?:community|server|group) is|this (?:community|server|group) is) based in (?:the )?([^.!?;\n]+)/giu
+    );
+    const declarations = [...ISO_COUNTRY_CODES].flatMap((code) => {
+      const name = getCountryName(code);
+      if (!name) return [];
+      const englishClaim = englishClaims?.find(
+        (claim) =>
+          claim.trim().toLowerCase().endsWith(` in ${name.toLowerCase()}`) ||
+          claim.trim().toLowerCase().endsWith(` in the ${name.toLowerCase()}`)
+      );
+      const text = englishClaim ?? LOCALIZED_DECLARATIONS[code]?.exec(serverText)?.[0];
+      return text ? [{ code, name, text }] : [];
+    });
+    if (declarations.length === 1) {
+      const declaration = declarations[0];
+      return {
+        countryCode: declaration.code,
+        countryName: declaration.name,
+        status: 'publicly_self_declared',
+        sourceUrl: sources && sources[0]?.sourceUrl ? sources[0].sourceUrl : null,
+        supportingEvidence: declaration.text,
+        lastVerifiedAt: now,
+      };
+    }
   }
 
   // 3. Unknown: No sufficient public evidence to establish country
@@ -439,14 +399,20 @@ export function matchesCountryFilter(
   evidence: CountryEvidence | null | undefined,
   requestedCountry?: string
 ): boolean {
-  if (!requestedCountry || requestedCountry === 'all' || requestedCountry.trim() === '') {
+  if (!requestedCountry?.trim() || requestedCountry.trim().toLowerCase() === 'all') {
     return true;
   }
 
   const target = requestedCountry.trim().toUpperCase();
 
   // Exclude communities whose country cannot be established
-  if (!evidence || evidence.status === 'unknown' || !evidence.countryCode) {
+  if (
+    !evidence ||
+    !evidence.countryCode ||
+    (evidence.status !== 'verified' &&
+      evidence.status !== 'publicly_self_declared' &&
+      evidence.status !== 'self_declared')
+  ) {
     return false;
   }
 

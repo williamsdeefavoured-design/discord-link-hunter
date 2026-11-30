@@ -43,7 +43,7 @@ async function proxyRequest(
   try {
     const backendRes = await fetch(url, init);
     const resHeaders = new Headers();
-    for (const header of ['content-type', 'content-disposition']) {
+    for (const header of ['content-type', 'content-disposition', 'x-min-members', 'x-max-members']) {
       const value = backendRes.headers.get(header);
       if (value) resHeaders.set(header, value);
     }

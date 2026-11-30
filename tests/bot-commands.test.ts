@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildResultsPageEmbed, slashCommands } from '../apps/bot/src/commands.js';
-import { RankedInviteResult, SearchJob } from '../packages/core/src/types.js';
+import { buildResultsPageEmbed, handleInteraction, slashCommands } from '../apps/bot/src/commands.js';
+import { DEFAULT_MEMBER_RANGE, MAX_MEMBER_BOUND, RankedInviteResult, SearchJob } from '../packages/core/src/types.js';
 
 function createDummyResult(code: string, name: string, score: number, valid = true): RankedInviteResult {
   return {
@@ -59,6 +59,31 @@ describe('Discord Slash Commands Configuration', () => {
 
     const topicOpt = hunt?.options?.find((o: any) => o.name === 'topic');
     expect(topicOpt?.required).toBe(true);
+
+    const minMembersOpt = hunt?.options?.find((o: any) => o.name === 'min_members');
+    const maxMembersOpt = hunt?.options?.find((o: any) => o.name === 'max_members');
+    expect(minMembersOpt).toMatchObject({ min_value: 0, max_value: MAX_MEMBER_BOUND, required: false });
+    expect(maxMembersOpt).toMatchObject({ min_value: 0, max_value: MAX_MEMBER_BOUND, required: false });
+  });
+
+  it('rejects /hunt when max_members is less than min_members', async () => {
+    const replies: any[] = [];
+    const mockInteraction = {
+      commandName: 'hunt',
+      user: { id: 'user-1' },
+      deferReply: async () => {},
+      editReply: async (payload: any) => {
+        replies.push(payload);
+      },
+      options: {
+        getString: (name: string) => (name === 'topic' ? 'forex' : name === 'language' ? 'en' : null),
+        getInteger: (name: string) => (name === 'min_members' ? 5000 : name === 'max_members' ? 800 : null),
+      },
+    } as any;
+
+    await handleInteraction(mockInteraction);
+    expect(replies[0]?.content).toContain('Maximum membership must be at least the minimum');
+    expect(DEFAULT_MEMBER_RANGE).toEqual({ minMembers: 800, maxMembers: 5000 });
   });
 });
 

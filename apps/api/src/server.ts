@@ -13,10 +13,16 @@ import {
   compareRankedResults,
   DEFAULT_RESEARCH_SOURCES,
   getSelectableCountries,
+  identifySourcePlatform,
   LanguageCode,
+  matchesCountryFilter,
+  MAX_MEMBER_BOUND,
+  type RankedInviteResult,
+  type SearchJob,
   SUPPORTED_LANGUAGES,
   TradingTopic,
   TRADING_TOPICS,
+  validMemberRange,
   verifyDiscordInvite,
 } from '@discord-link-hunter/core';
 import {
@@ -25,6 +31,68 @@ import {
   LinkHunterRepository,
   testDatabaseConnection,
 } from '@discord-link-hunter/db';
+
+type ResultFilters = {
+  newOnly?: string;
+  minScore?: string;
+  status?: string;
+  topic?: string;
+  language?: string;
+  country?: string;
+  platform?: string;
+};
+
+function filterResults(results: RankedInviteResult[], query: ResultFilters): RankedInviteResult[] {
+  if (query.minScore) {
+    const minScore = parseInt(query.minScore, 10);
+    results = results.filter((r) => r.score >= minScore);
+  }
+
+  if (query.status) {
+    if (query.status === 'valid') {
+      results = results.filter((r) => r.invite.status === 'valid');
+    } else if (query.status === 'expired_or_revoked') {
+      results = results.filter((r) => r.invite.status !== 'valid');
+    } else if (query.status !== 'all') {
+      results = results.filter((r) => r.invite.status === query.status);
+    }
+  }
+
+  if (query.topic) {
+    results = results.filter((r) => r.detectedTopics.includes(query.topic as TradingTopic));
+  }
+
+  if (query.language) {
+    results = results.filter((r) => r.detectedLanguage === query.language);
+  }
+
+  if (query.country) {
+    results = results.filter((result) =>
+      matchesCountryFilter(result.countryEvidence ?? result.invite.community?.countryEvidence, query.country),
+    );
+  }
+
+  if (query.platform && query.platform !== 'all') {
+    const target = query.platform.toLowerCase();
+    results = results.filter((r) =>
+      r.sources.some(
+        (s) =>
+          identifySourcePlatform(s.sourceUrl || s.sourceDomain || '')?.id === target ||
+          s.sourcePlatform?.toLowerCase() === target ||
+          s.sourceDomain?.toLowerCase().includes(target)
+      )
+    );
+  }
+
+  return [...results].sort(compareRankedResults);
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  if (typeof value === 'number') return String(value);
+  const text = value ?? '';
+  const safe = /^[\t\r\n]|^\s*[=+@-]/u.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
 
 export interface ServerOptions {
   apiKey?: string;
@@ -125,18 +193,36 @@ export function buildServer(
     };
   });
 
+  async function getQuotaState() {
+    const stats = await repo.getProviderStats();
+    const currentRequests = (stats.serper?.requests ?? 0) + (stats.tavily?.requests ?? 0);
+    return {
+      currentRequests,
+      cap: config.SEARCH_DAILY_PROVIDER_REQUEST_CAP,
+    };
+  }
+
   // Create search job
   const CreateJobSchema = z.object({
     topics: z.array(z.enum(TRADING_TOPICS)).default(['forex', 'xauusd']),
     languages: z.array(z.enum(SUPPORTED_LANGUAGES)).default(['en']),
-    country: z.string().optional(),
+    country: z.string().trim().transform((value) => value.toUpperCase()).refine(
+      (value) => value === '' || value === 'ALL' || getSelectableCountries().some(({ code }) => code === value),
+      'Choose a selectable ISO country code or All Countries',
+    ).transform((value) => value === '' || value === 'ALL' ? undefined : value).optional(),
     limit: z.number().int().min(1).max(50).default(10),
-    depth: z.number().int().min(1).max(2).default(1),
-    minMembers: z.number().int().optional(),
+    depth: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(20)]).default(1),
+    minMembers: z.number().int().min(0).max(MAX_MEMBER_BOUND).optional(),
+    maxMembers: z.number().int().min(0).max(MAX_MEMBER_BOUND).optional(),
+    includeBroaderResults: z.boolean().optional(),
     dryRun: z.boolean().optional(),
-    targetPlatforms: z.array(z.string()).optional(),
+    targetPlatforms: z.array(z.string().refine(
+      (id) => DEFAULT_RESEARCH_SOURCES.some((source) => source.enabled && source.id === id),
+      'Choose an available research platform',
+    )).optional(),
     mode: z.enum(['mock', 'live']).optional(),
-  });
+  }).refine(({ minMembers, maxMembers }) => validMemberRange(minMembers, maxMembers),
+    { path: ['maxMembers'], message: 'Maximum membership must be at least the minimum' });
 
   app.post('/api/jobs', async (req, reply) => {
     const parsed = CreateJobSchema.safeParse(req.body);
@@ -148,6 +234,14 @@ export function buildServer(
     const automatedTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
     if (params.mode === 'mock' && !automatedTest) {
       return reply.status(400).send({ error: 'Simulated discovery mode is disabled.' });
+    }
+    if (!params.dryRun && (!automatedTest || params.mode === 'live')) {
+      const { currentRequests, cap } = await getQuotaState();
+      if (currentRequests >= cap) {
+        return reply.status(429).send({
+          error: `Daily research request quota exhausted (${currentRequests}/${cap} requests).`,
+        });
+      }
     }
     const job = await queue.createJob(params, 'api-user', automatedTest ? params.mode : 'live');
 
@@ -237,14 +331,17 @@ export function buildServer(
       return reply.status(400).send({ error: 'Historical simulated plans cannot be executed in Live Mode.' });
     }
 
+    if (job.status !== 'dry_run_plan') {
+      return reply.status(409).send({ error: 'Only a saved dry-run plan can be executed' });
+    }
+
     // Check usage limits if in live mode
     if (job.mode === 'live') {
-      const stats = await repo.getProviderStats();
-      const currentRequests = (stats.serper?.requests || 0) + (stats.tavily?.requests || 0);
+      const { currentRequests, cap } = await getQuotaState();
       const plannedCost = job.estimatedRequests || 1;
-      if (currentRequests + plannedCost > config.SEARCH_DAILY_PROVIDER_REQUEST_CAP) {
+      if (currentRequests >= cap || currentRequests + plannedCost > cap) {
         return reply.status(429).send({
-          error: `Execution blocked: Daily provider request cap would be exceeded (${currentRequests}/${config.SEARCH_DAILY_PROVIDER_REQUEST_CAP} requests).`,
+          error: `Execution blocked: Daily provider request cap would be exceeded (${currentRequests}/${cap} requests).`,
         });
       }
     }
@@ -290,76 +387,35 @@ export function buildServer(
   });
 
   // Get job results with filtering
+  async function filterNew(job: SearchJob | null, results: RankedInviteResult[], query: ResultFilters) {
+    if (!job || query.newOnly !== 'true') return results;
+    const seen = await repo.getPreviouslySeen(job, results);
+    return results.filter(({ invite }) =>
+      !seen.has(invite.community?.id ? 'guild:' + invite.community.id : 'invite:' + invite.code));
+  }
+
   app.get('/api/results/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const query = req.query as {
-      minScore?: string;
-      status?: string;
-      topic?: string;
-      language?: string;
-      country?: string;
-      platform?: string;
-    };
+    const query = req.query as ResultFilters;
 
-    let results = await repo.getJobResults(id);
     const job = await repo.getJob(id);
+    let results = job?.results ?? (await repo.getJobResults(id));
+    const historicalBroader = results.filter((r) => r.scoreBreakdown.preferenceMatch === false);
+    results = results.filter((r) => r.scoreBreakdown.preferenceMatch !== false);
     const totalStored = results.length;
     const inactiveCount = results.filter((r) => r.invite.status !== 'valid').length;
     const activeStoredCount = totalStored - inactiveCount;
 
-    if (query.minScore) {
-      const minScore = parseInt(query.minScore, 10);
-      results = results.filter((r) => r.score >= minScore);
-    }
-
-    if (query.status) {
-      if (query.status === 'valid') {
-        results = results.filter((r) => r.invite.status === 'valid');
-      } else if (query.status === 'expired_or_revoked') {
-        results = results.filter((r) => r.invite.status !== 'valid');
-      } else if (query.status !== 'all') {
-        results = results.filter((r) => r.invite.status === query.status);
-      }
-    }
-
-    if (query.topic) {
-      results = results.filter((r) => r.detectedTopics.includes(query.topic as TradingTopic));
-    }
-
-    if (query.language) {
-      results = results.filter((r) => r.detectedLanguage === query.language);
-    }
-
-    if (query.country && query.country !== 'all') {
-      const targetCountry = query.country.toUpperCase();
-      results = results.filter((r) => {
-        const evidence = r.countryEvidence || r.invite.community?.countryEvidence;
-        return (
-          evidence &&
-          evidence.countryCode?.toUpperCase() === targetCountry &&
-          evidence.status !== 'unknown'
-        );
-      });
-    }
-
-    if (query.platform && query.platform !== 'all') {
-      const target = query.platform.toLowerCase();
-      results = results.filter((r) =>
-        r.sources.some(
-          (s) =>
-            s.sourcePlatform?.toLowerCase() === target ||
-            s.sourceDomain?.toLowerCase().includes(target)
-        )
-      );
-    }
-
-    results.sort(compareRankedResults);
+    results = await filterNew(job, filterResults(results, query), query);
+    const countryUnconfirmed = query.country && query.country !== 'all' ? [] :
+      await filterNew(job, filterResults(job?.progress.countryUnconfirmed ?? [], query), query);
 
     let potentialLeads = job?.potentialLeads || [];
     if (query.platform && query.platform !== 'all') {
       const target = query.platform.toLowerCase();
       potentialLeads = potentialLeads.filter(
         (lead) =>
+          identifySourcePlatform(lead.sourceUrl)?.id === target ||
           lead.sourcePlatform.toLowerCase() === target ||
           lead.sourceDomain.toLowerCase().includes(target)
       );
@@ -375,16 +431,25 @@ export function buildServer(
       results,
       excludedResults: job?.excludedResults || [],
       potentialLeads,
+      countryUnconfirmed,
+      broaderResults: await filterNew(job, filterResults(job?.progress.broaderResults ?? historicalBroader, query), query),
     };
   });
 
   // Export results as CSV or JSON
   app.get('/api/export/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const query = req.query as { format?: string };
+    const query = req.query as ResultFilters & { format?: string; metadata?: string };
     const format = query.format === 'csv' ? 'csv' : 'json';
 
-    const results = await repo.getJobResults(id);
+    const job = await repo.getJob(id);
+    const rowsForExport = (job?.results ?? (await repo.getJobResults(id))).filter((r) => r.scoreBreakdown.preferenceMatch !== false);
+    const results = await filterNew(job, filterResults(rowsForExport, query), query);
+    if (job?.params.minMembers !== undefined) reply.header('X-Min-Members', job.params.minMembers);
+    if (job?.params.maxMembers !== undefined) reply.header('X-Max-Members', job.params.maxMembers);
+
+    const rangeSuffix = job && (job.params.minMembers !== undefined || job.params.maxMembers !== undefined)
+      ? `-members-${job.params.minMembers ?? 0}-${job.params.maxMembers ?? 'unbounded'}` : '';
 
     if (format === 'csv') {
       const headers = [
@@ -399,34 +464,46 @@ export function buildServer(
         'Country Status',
         'Topics',
         'Verified Date',
+        'Country Evidence URL',
+        'Country Evidence',
+        'Country Evidence Timestamp',
+        'Original Source URLs',
+        'Requested Min Members',
+        'Requested Max Members',
       ];
       const rows = results.map((r) => {
         const cEv = r.countryEvidence || r.invite.community?.countryEvidence;
         return [
           r.score,
-          `"${r.invite.canonicalUrl}"`,
-          `"${r.invite.status}"`,
-          `"${(r.invite.community?.name || '').replace(/"/g, '""')}"`,
-          r.invite.community?.approximateMemberCount || 0,
-          `"${r.detectedLanguage}"`,
-          `"${cEv?.countryCode || ''}"`,
-          `"${(cEv?.countryName || '').replace(/"/g, '""')}"`,
-          `"${cEv?.status || 'unknown'}"`,
-          `"${r.detectedTopics.join(', ')}"`,
-          `"${r.invite.lastVerifiedAt}"`,
-        ];
+          r.invite.canonicalUrl,
+          r.invite.status,
+          r.invite.community?.name,
+          r.invite.community?.approximateMemberCount,
+          r.detectedLanguage,
+          cEv?.countryCode,
+          cEv?.countryName,
+          cEv?.status ?? 'unknown',
+          r.detectedTopics.join(', '),
+          r.invite.lastVerifiedAt,
+          cEv?.sourceUrl,
+          cEv?.supportingEvidence,
+          cEv?.lastVerifiedAt,
+          r.sources.map(({ sourceUrl }) => sourceUrl).filter(Boolean).join(' | '),
+          job?.params.minMembers,
+          job?.params.maxMembers,
+        ].map(csvCell);
       });
 
       const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
 
       reply.header('Content-Type', 'text/csv');
-      reply.header('Content-Disposition', `attachment; filename="job-${id}-results.csv"`);
+      reply.header('Content-Disposition', `attachment; filename="job-${id}${rangeSuffix}-results.csv"`);
       return reply.send(csvContent);
     }
 
     reply.header('Content-Type', 'application/json');
     reply.header('Content-Disposition', `attachment; filename="job-${id}-results.json"`);
-    return reply.send(results);
+    return reply.send(query.metadata === 'true' ? { jobId: id, params: job?.params, count: results.length, results } : results);
   });
 
   // Verify single Discord invite

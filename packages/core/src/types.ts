@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-export const SUPPORTED_LANGUAGES = ['en', 'de', 'es', 'pt', 'fr', 'ar'] as const;
+export const DEFAULT_MEMBER_RANGE = { minMembers: 800, maxMembers: 5000 } as const;
+export const MAX_MEMBER_BOUND = 2_147_483_647;
+
+export function validMemberRange(min?: number, max?: number): boolean {
+  const valid = (n?: number) => n === undefined || (Number.isInteger(n) && n >= 0 && n <= MAX_MEMBER_BOUND);
+  return valid(min) && valid(max) && (min === undefined || max === undefined || min <= max);
+}
+
+export const SUPPORTED_LANGUAGES = ['en', 'de', 'es', 'pt', 'fr', 'ar', 'it', 'tr', 'nl'] as const;
 export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number];
 export type DetectedLanguage = LanguageCode | 'unknown';
 
@@ -33,6 +41,7 @@ export type InviteStatus = (typeof INVITE_STATUSES)[number];
 export const COUNTRY_EVIDENCE_STATUSES = [
   'verified',
   'publicly_self_declared',
+  'self_declared',
   'unknown',
 ] as const;
 export type CountryEvidenceStatus = (typeof COUNTRY_EVIDENCE_STATUSES)[number];
@@ -99,6 +108,7 @@ export interface PotentialCommunityLead {
   language: LanguageCode;
   discoveredAt: string;
   hasConfirmedInvite: false;
+  provider?: DiscoveredInvite['provider'];
   reason: string;
 }
 
@@ -129,6 +139,7 @@ export interface DiscoveredInvite {
   provider: 'serper' | 'tavily' | 'mock' | 'manual';
   discoveredAt: string;
   contextSnippet?: string;
+  evidenceMethod?: 'search_index' | 'public_page';
 }
 
 export interface VerifiedInvite {
@@ -143,10 +154,12 @@ export interface VerifiedInvite {
   expiresAt?: string | null;
   lastVerifiedAt: string;
   httpStatus?: number;
+  retryAfterSeconds?: number;
   isSimulated?: boolean;
 }
 
 export interface ScoreBreakdown {
+  preferenceMatch?: boolean;
   topicRelevance: number; // max 35
   inviteValidity: number; // max 20
   languageMatch: number; // max 15
@@ -168,6 +181,8 @@ export interface RankedInviteResult {
   isVerifiedFact: boolean;
   isSimulated?: boolean;
   alternateInviteCodes?: string[];
+  membershipRange?: { minMembers?: number; maxMembers?: number };
+  matchReasons?: string[];
 }
 
 export interface SearchJobParams {
@@ -177,6 +192,8 @@ export interface SearchJobParams {
   limit: number;
   depth: number;
   minMembers?: number;
+  maxMembers?: number;
+  includeBroaderResults?: boolean;
   sourcePreference?: 'all' | 'serper' | 'tavily';
   dryRun?: boolean;
   targetPlatforms?: string[];
@@ -188,6 +205,23 @@ export interface SearchJobProgress {
   queriesSuccessful: number;
   queriesFailed: number;
   urlsDiscovered: number;
+  sourceHits?: number;
+  pagesAttempted?: number;
+  pagesInspected?: number;
+  pageOutcomes?: Record<string, number>;
+  verifiedServers?: number;
+  stopReason?: string;
+  budgets?: { queries: number; providerRequests: number; pages: number; invites: number; seconds: number };
+  providerRequests?: number;
+  providerUsage?: Record<string, { requests: number; estimatedCredits: number; failures: number }>;
+  qualifiedCommunities?: number;
+  broadMatchesShown?: number;
+  broaderResults?: RankedInviteResult[];
+  rejectionCounts?: Record<string, number>;
+  verificationPlanned?: number;
+  expandedAfterVerification?: boolean;
+  stage?: 'searching' | 'widening' | 'verifying' | 'saving';
+  countryUnconfirmed?: RankedInviteResult[];
   invitesExtracted: number;
   uniqueInvites: number;
   invitesChecked: number;
@@ -197,13 +231,15 @@ export interface SearchJobProgress {
   languageFilteredOutCount?: number;
   countryFilteredOutCount?: number;
   excludedResults?: RankedInviteResult[];
+  uncheckedInvites?: number;
+  discordVerificationRateLimited?: boolean;
   potentialLeadsCount?: number;
   leadsWithoutInvite?: number;
   // Backwards compatibility aliases:
   queriesExecuted: number;
   invitesVerified: number;
   validInvitesFound: number;
-  providerErrors: Array<{ provider: string; error: string; timestamp: string }>;
+  providerErrors: Array<{ provider: string; error: string; timestamp: string; query?: string; statusCode?: number }>;
 }
 
 export interface PlannedQueryItem {
