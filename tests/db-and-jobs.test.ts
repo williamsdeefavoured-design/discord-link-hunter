@@ -197,3 +197,59 @@ describe('PostgresRepository.getJobResults legacy countryEvidenceStatus fallback
   });
 });
 
+describe('extractSafeDatabaseErrorDetails', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('extracts postgres.js error fields, nested causes, and truncates long values while redacting secrets', () => {
+    const fakeUrl = 'postgresql://postgres.projref123:VerySecretPass!99@pooler.example.invalid:6543/postgres';
+    vi.stubEnv('DATABASE_URL', fakeUrl);
+    vi.stubEnv('DIRECT_URL', 'postgres://direct_user:DirectSecretPw@db.example.invalid:5432/postgres');
+
+    const rootCause = Object.assign(new Error(`Tenant or user not found for user "postgres.projref123" on ${fakeUrl}`), {
+      code: 'XX000',
+      severity_local: 'FATAL',
+      detail: `password=VerySecretPass!99 token=tok_abc123 ${'x'.repeat(400)}`,
+      hint: 'Check pooler configuration',
+      where: 'startup handshake',
+      schema_name: 'public',
+      table_name: 'search_jobs',
+      constraint_name: 'search_jobs_member_range',
+      routine: 'supavisor_auth',
+      position: '17',
+    });
+    const wrapper = new Error('Connection rejected via Bearer secret_bearer_token', { cause: rootCause });
+
+    const extracted = dbClient.extractSafeDatabaseErrorDetails(wrapper);
+    expect(extracted.message).toBe('Connection rejected via Bearer [REDACTED]');
+    expect(extracted.cause).toMatchObject({
+      code: 'XX000',
+      severity: 'FATAL',
+      hint: 'Check pooler configuration',
+      where: 'startup handshake',
+      schema: 'public',
+      table: 'search_jobs',
+      constraint: 'search_jobs_member_range',
+      routine: 'supavisor_auth',
+      position: '17',
+    });
+    expect(extracted.cause?.message).not.toContain('postgres.projref123');
+    expect(extracted.cause?.message).not.toContain('VerySecretPass!99');
+    expect(extracted.cause?.message).not.toContain('pooler.example.invalid');
+    expect(extracted.cause?.detail).toContain('...[truncated]');
+    expect(extracted.cause?.detail).not.toContain('VerySecretPass!99');
+    expect(extracted.cause?.detail).not.toContain('tok_abc123');
+  });
+
+  it('handles circular cause references safely without infinite recursion', () => {
+    const errA: Record<string, unknown> = { name: 'PostgresError', code: 'XX000', message: 'DbHandler exited' };
+    const errB: Record<string, unknown> = { message: 'Upstream failure', cause: errA };
+    errA.cause = errB;
+
+    const extracted = dbClient.extractSafeDatabaseErrorDetails(errA);
+    expect(extracted.code).toBe('XX000');
+    expect(extracted.cause?.cause).toEqual({ message: '[Circular cause]' });
+  });
+});
+
