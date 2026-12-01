@@ -26,6 +26,7 @@ export interface SearchProviderOptions {
   country?: string;
   depth?: number;
   includePageContent?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface SearchProvider {

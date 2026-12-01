@@ -23,6 +23,19 @@ export class QueryPlanner {
     this.sourceRegistry = sourceRegistry || getDefaultSourceRegistry();
   }
 
+  planLead(lead: { title: string; sourceUrl: string; language: LanguageCode; topic: TradingTopic }): QueryPlanItem | undefined {
+    const host = new URL(lead.sourceUrl).hostname;
+    const title = lead.title.match(/[\p{L}\p{N}]+/gu)?.slice(0, 7).join(' ');
+    if (!title) return;
+    return {
+      query: `site:${host} "${title}" ("discord.gg" OR "discord.com/invite")`,
+      topic: lead.topic,
+      language: lead.language,
+      priority: 1,
+      platform: this.sourceRegistry.identifySource(host)?.id,
+    };
+  }
+
   generatePlan(params: SearchJobParams, maxQueries = this.maxQueries): QueryPlanItem[] {
     const planned: QueryPlanItem[] = [];
     const seenQueries = new Set<string>();

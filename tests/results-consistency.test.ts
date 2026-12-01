@@ -109,6 +109,20 @@ describe('Phase 3 — Results Consistency & Inactive Invite Exclusion', () => {
   });
 
 
+  it('exports both requested endpoints with zero matches and preserves the array API for existing clients', async () => {
+    const sample = (await repo.getJob(testJobId))!;
+    const id = 'range-export';
+    await repo.saveJob({ ...sample, id, params: { ...sample.params, minMembers: 800, maxMembers: 5000 }, results: [] });
+    const headers = { 'x-api-key': 'test_consistency_key' };
+    const full = await app.inject({ url: `/api/export/${id}?metadata=true`, headers });
+    expect(full.json()).toMatchObject({ jobId: id, count: 0, params: { minMembers: 800, maxMembers: 5000 }, results: [] });
+    const json = await app.inject({ url: `/api/export/${id}`, headers });
+    expect(json.json()).toEqual([]);
+    const csv = await app.inject({ url: `/api/export/${id}?format=csv`, headers });
+    expect(csv.headers['content-disposition']).toContain('members-800-5000');
+    expect(csv.payload).toContain('Requested Min Members,Requested Max Members');
+  });
+
   it('exports the displayed result set and protects spreadsheet cells', async () => {
     const headers = { 'x-api-key': 'test_consistency_key' };
     const filters = 'status=valid&minScore=85&language=en&platform=reddit';

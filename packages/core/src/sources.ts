@@ -16,7 +16,7 @@ export const DEFAULT_RESEARCH_SOURCES: ResearchSourceConfig[] = [
     id: 'x_twitter',
     name: 'X (Twitter)',
     category: 'social_network',
-    domains: ['twitter.com', 'x.com'],
+    domains: ['twitter.com', 'x.com', 't.co'],
     accessMethod: 'public_search',
     enabled: true,
     searchOperatorTemplate: '(site:x.com OR site:twitter.com)',

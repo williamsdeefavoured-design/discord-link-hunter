@@ -1,13 +1,14 @@
 import {
   SearchJob,
   SearchJobParams,
-  SearchJobProgress,
+  validMemberRange,
   verifyDiscordInvite,
   verifyMockInvite,
 } from '@discord-link-hunter/core';
 import {
   MockSearchAdapter,
   QueryPlanner,
+  PublicPageInspector,
   SearchOrchestrator,
   SearchProvider,
   SerperAdapter,
@@ -18,6 +19,7 @@ import { getRepository, LinkHunterRepository } from './repositories.js';
 
 export class JobQueueManager {
   private repo: LinkHunterRepository;
+  private static controllers = new Map<string, AbortController>();
   private static activeJobs = new Map<string, Promise<SearchJob>>();
 
   constructor(repo?: LinkHunterRepository) {
@@ -32,7 +34,9 @@ export class JobQueueManager {
   }
 
   async createJob(params: SearchJobParams, ownerId?: string, forceMode?: 'mock' | 'live'): Promise<SearchJob> {
-    const config = getConfig();
+    if (!validMemberRange(params.minMembers, params.maxMembers)) {
+      throw new Error('Invalid membership range');
+    }
     const automatedTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
     if (!automatedTest && forceMode === 'mock') {
       throw new Error('Simulated discoveries are disabled outside automated tests.');
@@ -73,40 +77,45 @@ export class JobQueueManager {
 
   async processJob(jobId: string): Promise<SearchJob> {
     // If job is already executing in this process, return existing promise to avoid duplicate execution
-    const inFlight = JobQueueManager.activeJobs.get(jobId);
-    if (inFlight) {
-      return inFlight;
+    const existing = JobQueueManager.activeJobs.get(jobId);
+    if (existing) {
+      return existing;
     }
 
-    const job = await this.repo.getJob(jobId);
-    if (!job) throw new Error(`Job ${jobId} not found`);
-
-    // Preserve previously completed, dry-run, and cancelled jobs
-    if (
-      job.status === 'completed' ||
-      job.status === 'dry_run_plan' ||
-      job.status === 'cancelled'
-    ) {
-      return job;
-    }
-
-    const executionPromise = this.executeJobInternal(job);
-    JobQueueManager.activeJobs.set(jobId, executionPromise);
+    const task = this.runClaimed(jobId);
+    JobQueueManager.activeJobs.set(jobId, task);
 
     try {
-      return await executionPromise;
+      return await task;
     } finally {
       JobQueueManager.activeJobs.delete(jobId);
     }
   }
 
-  private async executeJobInternal(job: SearchJob): Promise<SearchJob> {
-    const jobId = job.id;
+  private async runClaimed(jobId: string): Promise<SearchJob> {
+    const claimed = await this.repo.claimJob(jobId);
+    const job = await this.repo.getJob(jobId);
+    if (!job) throw new Error(`Job ${jobId} not found`);
+    if (!claimed || job.status !== 'running') {
+      return job;
+    }
+
     const config = getConfig();
-    const startTime = new Date().toISOString();
-    job.status = 'running';
-    job.startedAt = startTime;
-    await this.repo.saveJob(job);
+    const controller = new AbortController();
+    JobQueueManager.controllers.set(jobId, controller);
+    let heartbeatBusy = false;
+    const heartbeat = setInterval(async () => {
+      if (heartbeatBusy) return;
+      heartbeatBusy = true;
+      try {
+        if (!(await this.repo.checkpoint(jobId))) controller.abort();
+      } catch {
+        controller.abort();
+      } finally {
+        heartbeatBusy = false;
+      }
+    }, 1500);
+    heartbeat.unref();
 
     try {
       // Configure providers according to job mode
@@ -114,7 +123,7 @@ export class JobQueueManager {
 
       if (job.mode === 'live') {
         // Enforce strict Live Mode without silent fallback to mock
-        if (!config.SERPER_API_KEY && !config.TAVILY_API_KEY) {
+        if (!job.params.dryRun && !config.SERPER_API_KEY && !config.TAVILY_API_KEY) {
           throw new Error(
             'Live Mode requires SERPER_API_KEY or TAVILY_API_KEY to be configured. No API keys found in environment.'
           );
@@ -137,14 +146,49 @@ export class JobQueueManager {
           secondaryProvider: secondary,
           queryPlanner: new QueryPlanner(config.SEARCH_MAX_QUERIES_PER_JOB),
           maxConcurrent: config.SEARCH_MAX_CONCURRENT_REQUESTS,
-          verifyInviteFn: verifyDiscordInvite,
-          isSimulated: false,
           includeBroadMatches: config.SEARCH_PREFERENCE_MODE === 'broad',
           timedSecondsPerDepth: config.SEARCH_TIMED_SECONDS_PER_DEPTH,
           timedMaxRequests: config.SEARCH_TIMED_MAX_REQUESTS,
-          previouslySeenInvites: (codes) => this.repo.getPreviouslySeen(job, codes.map((code) => ({
-            invite: { code, canonicalUrl: 'https://discord.gg/' + code, status: 'unknown', lastVerifiedAt: '' },
-          }))),
+          previouslySeenInvites: (codes) =>
+            this.repo.getPreviouslySeen(
+              job,
+              codes.map((code) => ({
+                invite: { code, canonicalUrl: 'https://discord.gg/' + code, status: 'unknown', lastVerifiedAt: '' },
+              }))
+            ),
+          reserveRequest: (provider, credits) =>
+            this.repo.reserveRequest(provider, credits, config.SEARCH_DAILY_PROVIDER_REQUEST_CAP),
+          deferProvider: (provider, until) => this.repo.deferRequests('search:' + provider, until),
+          recordFailure: (provider) => this.repo.recordProviderUsage(provider, 0, 0, 'request_failed'),
+          maxQueries: config.SEARCH_MAX_QUERIES_PER_JOB,
+          resultsPerQuery: config.SEARCH_MAX_RESULTS_PER_QUERY,
+          pageInspector: config.SEARCH_APPROVED_PAGE_PREFIXES.length
+            ? new PublicPageInspector(config.SEARCH_APPROVED_PAGE_PREFIXES, undefined, {
+                take: (origin, ms) => this.repo.takeRequestSlot('page:' + origin, ms),
+                defer: (origin, until) => this.repo.deferRequests('page:' + origin, until),
+              })
+            : undefined,
+          verifyInviteFn: async (code, signal) => {
+            if (!(await this.repo.takeRequestSlot('discord:invites', 0))) {
+              return {
+                code,
+                status: 'rate_limited',
+                canonicalUrl: 'https://discord.gg/' + code,
+                lastVerifiedAt: new Date().toISOString(),
+                statusReason: 'Discord cooldown from a prior response',
+              };
+            }
+            signal?.throwIfAborted();
+            const verified = await verifyDiscordInvite(code, fetch, signal);
+            if (verified.status === 'rate_limited') {
+              await this.repo.deferRequests(
+                'discord:invites',
+                new Date(Date.now() + Math.max(1, verified.retryAfterSeconds ?? 60) * 1000)
+              );
+            }
+            return verified;
+          },
+          isSimulated: false,
         });
       } else {
         // Explicit Mock Mode using simulated adapter and deterministic verifier
@@ -153,6 +197,9 @@ export class JobQueueManager {
           primaryProvider: mockPrimary,
           queryPlanner: new QueryPlanner(config.SEARCH_MAX_QUERIES_PER_JOB),
           maxConcurrent: config.SEARCH_MAX_CONCURRENT_REQUESTS,
+          includeBroadMatches: config.SEARCH_PREFERENCE_MODE === 'broad',
+          timedSecondsPerDepth: config.SEARCH_TIMED_SECONDS_PER_DEPTH,
+          timedMaxRequests: config.SEARCH_TIMED_MAX_REQUESTS,
           verifyInviteFn: verifyMockInvite,
           isSimulated: true,
         });
@@ -161,6 +208,7 @@ export class JobQueueManager {
       // Execute search orchestration
       const {
         results,
+        excludedResults,
         progress,
         potentialLeads,
         dryRun,
@@ -170,31 +218,21 @@ export class JobQueueManager {
         dryRunExplanation,
         languageFilterNotice,
         countryFilterNotice,
-        providerUsage,
-      } = await orchestrator.executeJob(job.params, async (currentProgress) => {
-        job.progress = currentProgress;
-        await this.repo.updateJobProgress(jobId, currentProgress, 'running');
-      });
+      } = await orchestrator.executeJob(
+        job.params,
+        async (currentProgress) => {
+          controller.signal.throwIfAborted();
+          if (!(await this.repo.checkpoint(jobId, currentProgress))) controller.abort();
+          controller.signal.throwIfAborted();
+        },
+        controller.signal
+      );
 
-      // Record provider usage only when NOT a dry run
-      if (!dryRun) {
-        if (job.mode === 'live') {
-          // Record separate provider counts accurately
-          const usage = providerUsage || {};
-          let anyRecorded = false;
-          for (const [providerName, reqCount] of Object.entries(usage)) {
-            if (reqCount > 0) {
-              await this.repo.recordProviderUsage(providerName, reqCount, reqCount);
-              anyRecorded = true;
-            }
-          }
-          if (!anyRecorded && progress.queriesAttempted > 0) {
-            const fallbackProvider = config.SERPER_API_KEY ? 'serper' : 'tavily';
-            await this.repo.recordProviderUsage(fallbackProvider, progress.queriesAttempted, progress.queriesAttempted);
-          }
-        } else {
-          await this.repo.recordProviderUsage('mock', progress.queriesAttempted, 0);
-        }
+      controller.signal.throwIfAborted();
+
+      // Record mock usage (live mode usage is recorded atomically via reserveRequest)
+      if (!dryRun && job.mode === 'mock') {
+        await this.repo.recordProviderUsage('mock', progress.queriesAttempted, 0);
       }
 
       job.languageFilterNotice = languageFilterNotice;
@@ -209,99 +247,78 @@ export class JobQueueManager {
         job.estimatedCredits = estimatedCredits;
         job.dryRunExplanation = dryRunExplanation;
       } else {
-        const hasErrors = progress.providerErrors.length > 0;
-        if (hasErrors) {
-          if (results.length > 0) {
-            finalStatus = 'partial';
-          } else if (progress.queriesFailed >= progress.queriesAttempted && progress.queriesAttempted > 0) {
-            finalStatus = 'failed';
-            job.errorDetails = `All search providers failed: ${progress.providerErrors
-              .map((e) => `[${e.provider}] ${e.error}`)
-              .slice(0, 3)
-              .join('; ')}`;
+        const interruptedSearch =
+          progress.queriesFailed > 0 ||
+          progress.restrictedOrUnverified > 0 ||
+          (progress.queriesSuccessful === 0 && progress.providerErrors.length > 0) ||
+          progress.stopReason?.startsWith('Providers unavailable') ||
+          progress.stopReason?.includes('time budget') ||
+          Boolean(progress.pageOutcomes?.['Page unavailable within request limits']);
+        if (interruptedSearch) {
+          finalStatus = progress.queriesSuccessful === 0 ? 'failed' : 'partial';
+          if (finalStatus === 'failed') {
+            job.errorDetails =
+              progress.providerErrors
+                .slice(0, 3)
+                .map((e) => `[${e.provider}] ${e.error}`)
+                .join(' · ') || progress.stopReason;
           }
         }
       }
 
       job.status = finalStatus;
-      job.progress = progress;
+      job.progress = {
+        ...progress,
+        excludedResults: excludedResults || [],
+      };
       job.results = results;
+      job.excludedResults = excludedResults || [];
       job.potentialLeads = potentialLeads;
       job.completedAt = new Date().toISOString();
 
-      await this.repo.saveResults(jobId, results);
-      await this.repo.saveJob(job);
-
-      return job;
+      if (await this.repo.finishJob(job)) return job;
     } catch (err: any) {
-      job.status = 'failed';
-      job.errorDetails = err.message || 'Job execution encountered fatal error';
-      job.completedAt = new Date().toISOString();
-      await this.repo.saveJob(job);
-      return job;
+      // A guarded finish cannot overwrite cancellation, a reaper decision or deletion.
+      const failed: SearchJob = {
+        ...job,
+        status: 'failed',
+        results: [],
+        completedAt: new Date().toISOString(),
+        errorDetails:
+          err instanceof Error && err.message.startsWith('Live Mode requires')
+            ? err.message
+            : 'Job execution interrupted',
+      };
+      const latest = await this.repo.getJob(jobId);
+      if (latest?.status === 'running') {
+        failed.progress = latest.progress;
+        if (await this.repo.finishJob(failed)) return failed;
+      }
+    } finally {
+      clearInterval(heartbeat);
+      JobQueueManager.controllers.delete(jobId);
     }
+
+    const terminal = await this.repo.getJob(jobId);
+    if (!terminal) throw new Error('Job removed after execution stopped');
+    return terminal;
   }
 
   async cancelJob(jobId: string): Promise<boolean> {
-    const job = await this.repo.getJob(jobId);
-    if (!job) return false;
-    if (job.status === 'completed' || job.status === 'failed') return false;
-
-    job.status = 'cancelled';
-    job.completedAt = new Date().toISOString();
-    await this.repo.saveJob(job);
-    return true;
+    const changed = await this.repo.cancelActive(jobId);
+    if (changed) JobQueueManager.controllers.get(jobId)?.abort();
+    return changed;
   }
 
   /**
-   * Detects and recovers jobs left in 'running' state after an unexpected server crash or process termination.
-   *
-   * Rules:
-   * - Ignores active in-flight jobs in current process memory (`JobQueueManager.activeJobs`).
-   * - Preserves completed, dry_run_plan, cancelled, and failed jobs.
-   * - Marks abandoned 'running' jobs as 'failed' with explicit explanatory details.
+   * Detects and recovers jobs left in 'running' or 'queued' state past the stale cutoff.
    */
   async recoverAbandonedJobs(options?: {
     olderThanMs?: number;
   }): Promise<{ recoveredCount: number; jobIds: string[] }> {
-    const jobs = await this.repo.listJobs(100);
-    const now = Date.now();
-    const olderThanMs = options?.olderThanMs ?? 0;
-    const recoveredJobIds: string[] = [];
-
-    for (const job of jobs) {
-      // Do not fail active in-flight jobs
-      if (JobQueueManager.activeJobs.has(job.id)) {
-        continue;
-      }
-
-      // Preserve previously completed, dry-run, and finished jobs
-      if (
-        job.status === 'completed' ||
-        job.status === 'dry_run_plan' ||
-        job.status === 'cancelled' ||
-        job.status === 'failed'
-      ) {
-        continue;
-      }
-
-      if (job.status === 'running') {
-        const referenceTime = job.startedAt
-          ? new Date(job.startedAt).getTime()
-          : new Date(job.createdAt).getTime();
-
-        if (now - referenceTime >= olderThanMs) {
-          job.status = 'failed';
-          job.errorDetails =
-            'Job was interrupted by an unexpected server restart or process termination before completion.';
-          job.completedAt = new Date().toISOString();
-          await this.repo.saveJob(job);
-          recoveredJobIds.push(job.id);
-        }
-      }
-    }
-
-    return { recoveredCount: recoveredJobIds.length, jobIds: recoveredJobIds };
+    const cutoff = new Date(Date.now() - (options?.olderThanMs ?? 5 * 60_000));
+    const jobIds = await this.repo.expireStaleJobs(cutoff);
+    return { recoveredCount: jobIds.length, jobIds };
   }
 }
 

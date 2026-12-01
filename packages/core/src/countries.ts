@@ -101,6 +101,7 @@ export function getCountryName(code: string): string | null {
 }
 
 const localizedDeclarations: Record<string, RegExp> = {
+  SA: /(?:مجتمعنا|خادمنا|سيرفرنا|مجموعتنا) (?:مقره(?:ا)?|يقع|تقع) في (?:المملكة العربية السعودية|السعودية)(?![\p{L}])/u,
   FR: /(?:notre communauté|notre serveur|nous sommes) (?:est )?basé(?:e|s|es)? (?:en France|à Paris)\b/iu,
   DE: /(?:unsere (?:Trading[- ]Community|Community|Gruppe)|unser Server) (?:hat (?:ihren|seinen) Sitz in|ist in) Deutschland\b/iu,
   ES: /nuestr[ao] (?:comunidad|servidor) (?:está )?basad[ao] en España\b/iu,

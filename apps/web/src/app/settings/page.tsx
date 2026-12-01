@@ -81,21 +81,15 @@ export default function SettingsPage() {
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-800">
-              <span className="text-slate-400">Max Search Depth:</span>
-              <span className="font-mono text-white font-semibold">
-                {healthData?.config?.quotas?.maxDepth || 2}
-              </span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-slate-800">
               <span className="text-slate-400">Max Concurrency:</span>
               <span className="font-mono text-white font-semibold">
                 {healthData?.config?.quotas?.maxConcurrent || 2}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-800">
-              <span className="text-slate-400">Daily Provider Cap:</span>
+              <span className="text-slate-400">Daily research requests (UTC)</span>
               <span className="font-mono text-white font-semibold">
-                {healthData?.config?.quotas?.dailyProviderCap || 50} requests
+                {healthData?.config?.quotas?.dailyProviderCap ?? 50} requests
               </span>
             </div>
           </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   ListFilter,
@@ -16,9 +16,13 @@ import {
   Info,
   Play,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { SearchJob } from '@discord-link-hunter/core';
+import { DiscoveryProgress } from '../../components/DiscoveryProgress';
 import { apiFetch } from '../../lib/api';
+import { JOBS_PAGE_SIZE, clampPage, paginateItems } from '../../lib/pagination';
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<SearchJob[]>([]);
@@ -31,6 +35,8 @@ export default function JobsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [executingJob, setExecutingJob] = useState<SearchJob | null>(null);
   const [executionLoading, setExecutionLoading] = useState(false);
+
+  const [currentPage, setCurrentPage] = useState(1);
 
   const fetchJobs = async () => {
     try {
@@ -57,8 +63,9 @@ export default function JobsPage() {
 
   const handleCancel = async (jobId: string) => {
     try {
-      await apiFetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
-      fetchJobs();
+      const reply = await apiFetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+      if (!reply.ok) setErrorMessage(reply.error || 'Cancellation could not be confirmed');
+      else await fetchJobs();
     } catch (err) {
       console.error('Failed to cancel job:', err);
     }
@@ -84,7 +91,28 @@ export default function JobsPage() {
     }
   };
 
-  const visibleJobs = showOldJobs ? jobs : jobs.filter((job) => job.mode === 'live' && !job.isSimulated);
+  const visibleJobs = useMemo(
+    () => (showOldJobs ? jobs : jobs.filter((job) => job.mode === 'live' && !job.isSimulated)),
+    [jobs, showOldJobs],
+  );
+
+  // Reset to page 1 only when the active filter toggle changes.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [showOldJobs]);
+
+  // Preserve the current valid page on refreshes/deletions; clamp only if it falls out of bounds.
+  useEffect(() => {
+    setCurrentPage((prev) => clampPage(prev, visibleJobs.length, JOBS_PAGE_SIZE));
+  }, [visibleJobs.length]);
+
+  const {
+    pageItems: paginatedJobs,
+    page: activePage,
+    totalPages,
+    startItem,
+    endItem,
+  } = useMemo(() => paginateItems(visibleJobs, currentPage, JOBS_PAGE_SIZE), [visibleJobs, currentPage]);
 
   const handlePermanentDelete = async () => {
     if (!deleteTarget || typedJobId !== deleteTarget.id || deleting) return;
@@ -208,16 +236,8 @@ export default function JobsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {visibleJobs.map((job) => {
+          {paginatedJobs.map((job) => {
             const stage = job.progress.stage;
-            const queryRatio = (job.progress.queriesSuccessful + job.progress.queriesFailed) /
-              Math.max(1, job.progress.queriesPlanned);
-            const verificationRatio = job.progress.invitesChecked / Math.max(1, job.progress.verificationPlanned ?? 0);
-            const pct = job.status === 'completed' || job.status === 'partial' ? 100
-              : stage === 'saving' ? 98
-              : stage === 'verifying' ? (job.progress.expandedAfterVerification ? 90 + Math.min(7, Math.round(verificationRatio * 7)) : 65 + Math.min(19, Math.round(verificationRatio * 19)))
-              : stage === 'widening' ? (job.progress.expandedAfterVerification ? 85 + Math.min(4, Math.round(queryRatio * 4)) : 45 + Math.min(19, Math.round(queryRatio * 19)))
-              : Math.min(45, Math.round(queryRatio * 45));
             const stageLabel = stage === 'widening' ? 'Expanding search'
               : stage === 'verifying' ? 'Checking invites'
               : stage === 'saving' ? 'Saving results' : 'Searching sources';
@@ -327,52 +347,8 @@ export default function JobsPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs text-slate-400 font-mono">
-                    <span>
-                      {job.status === 'running' && <>{stageLabel} · </>}Queries: {job.progress.queriesAttempted ?? job.progress.queriesExecuted} / {job.progress.queriesPlanned}
-                      {job.progress.queriesFailed > 0 && (
-                        <span className="text-rose-400 ml-2">({job.progress.queriesFailed} failed)</span>
-                      )}
-                    </span>
-                    <span>{pct}%</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-indigo-500 rounded-full transition-all duration-300"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-800/60 text-xs">
-                  <div>
-                    <span className="text-slate-500">{job.progress.sourceHits === undefined ? 'Source hits:' : 'Distinct source URLs:'}</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.urlsDiscovered}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Distinct invites:</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.uniqueInvites ?? job.progress.invitesExtracted}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Invites checked:</span>{' '}
-                    <span className="font-mono text-slate-200">{job.progress.invitesChecked ?? job.progress.invitesVerified}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Valid before filters:</span>{' '}
-                    <span className="font-mono text-emerald-400 font-bold">{job.progress.validInvites ?? job.progress.validInvitesFound}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Invalid / expired:</span>{' '}
-                    <span className="font-mono text-rose-400 font-bold">{job.progress.invalidInvites ?? 0}</span>
-                  </div>
-                </div>
-
-                {job.progress.qualifiedCommunities !== undefined && (
-                  <p className="text-xs text-slate-400">
-                    {job.progress.sourceHits} search hits across queries · {job.progress.qualifiedCommunities} active communities matched your preferences · {job.progress.broadMatchesShown ?? 0} broader results · {job.progress.uncheckedInvites ?? 0} invites unchecked
-                  </p>
-                )}
+                {job.status === 'running' && <p className="text-xs text-slate-400">{stageLabel}</p>}
+                <DiscoveryProgress progress={job.progress} />
 
                 {job.errorDetails && (
                   <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
@@ -385,7 +361,7 @@ export default function JobsPage() {
                     <div className="font-semibold">Provider Diagnostics:</div>
                     {job.progress.providerErrors.map((err, i) => (
                       <div key={i}>
-                        [{err.provider}] {err.error}
+                        [{err.provider}] {err.error}{err.query && <span className="block break-words text-slate-400">{err.query}</span>}
                       </div>
                     ))}
                   </div>
@@ -393,6 +369,83 @@ export default function JobsPage() {
               </div>
             );
           })}
+
+          {/* Pagination controls — only shown when more than one page */}
+          {totalPages > 1 && (
+            <div className="flex flex-col items-center gap-3 pt-2">
+              {/* Count label */}
+              <p className="text-xs text-slate-400">
+                Showing{' '}
+                <span className="text-slate-200 font-medium">
+                  {startItem}–{endItem}
+                </span>{' '}
+                of{' '}
+                <span className="text-slate-200 font-medium">{visibleJobs.length}</span>{' '}
+                jobs
+              </p>
+
+              {/* Controls row */}
+              <div className="flex items-center gap-1.5">
+                {/* Previous */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => clampPage(p - 1, visibleJobs.length, JOBS_PAGE_SIZE))}
+                  disabled={activePage === 1}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Previous
+                </button>
+
+                {/* Page number buttons */}
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                  // Always show first, last, current, and neighbours; collapse the rest with an ellipsis.
+                  const isEdge = page === 1 || page === totalPages;
+                  const isNear = Math.abs(page - activePage) <= 1;
+                  if (!isEdge && !isNear) {
+                    // Render a single ellipsis placeholder per gap, not one per skipped page.
+                    const prevPage = page - 1;
+                    const prevIsEdgeOrNear = prevPage === 1 || Math.abs(prevPage - activePage) <= 1;
+                    if (!prevIsEdgeOrNear) return null;
+                    return (
+                      <span key={`ellipsis-${page}`} className="px-2 text-slate-600 text-xs select-none">
+                        …
+                      </span>
+                    );
+                  }
+                  return (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={`min-w-[2rem] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${
+                        page === activePage
+                          ? 'border-indigo-500 bg-indigo-600 text-white'
+                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:text-white'
+                      }`}
+                      aria-label={`Page ${page}`}
+                      aria-current={page === activePage ? 'page' : undefined}
+                    >
+                      {page}
+                    </button>
+                  );
+                })}
+
+                {/* Next */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => clampPage(p + 1, visibleJobs.length, JOBS_PAGE_SIZE))}
+                  disabled={activePage === totalPages}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 hover:border-slate-600 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  aria-label="Next page"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

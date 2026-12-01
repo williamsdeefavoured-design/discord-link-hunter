@@ -267,7 +267,7 @@ const LANGUAGE_HINTS: Record<LanguageCode, string[]> = {
   it: ['benvenuti', 'la nostra comunità', 'degli investimenti', 'mercati finanziari'],
   tr: ['topluluğumuza', 'piyasalarda', 'yatırımcılar', 'işlem stratejileri'],
   nl: ['welkom bij', 'onze gemeenschap', 'beleggers', 'financiële markten'],
-  ar: ['العربية', 'عربي', 'تداول', 'الأسهم', 'الذهب', 'استثمار', 'مجتمع', 'توصيات', 'مستثمرين'],
+  ar: ['مجتمعنا', 'سيرفرنا', 'خادمنا', 'نتحدث', 'مقره', 'العربية', 'عربي', 'تداول', 'الأسهم', 'الذهب', 'استثمار', 'مجتمع', 'توصيات', 'مستثمرين'],
 };
 
 // Precompute terms that belong to only one language across all dictionaries.
@@ -305,21 +305,18 @@ export interface LanguageEvidence {
 export function detectLanguageEvidence(text: string): LanguageEvidence {
   if (!text.trim()) return { language: null, confidence: 'low' };
 
-  // Arabic script is a stronger language signal than multilingual market terms.
-  if (/[\u0600-\u06FF]/u.test(text)) {
-    return { language: 'ar', confidence: 'high' };
-  }
-
+  // Language-specific vocabulary is required for Arabic as for other languages.
+  // Arabic script alone is shared by Persian, Urdu and other languages.
   const normalized = normalizeText(text);
   const scores = {} as Record<LanguageCode, number>;
   // Never treat two-letter language codes inside ordinary text as proof of language.
   // E.g. "de" is also a Spanish/French word, "es" is a Spanish verb.
   const explicitLabels: Record<LanguageCode, string[]> = {
     en: ['english', 'english speaking'],
-    de: ['deutsch', 'german', 'deutschsprachig', 'germany', 'österreich'],
-    es: ['español', 'spanish', 'españa', 'latinoamérica'],
-    pt: ['português', 'portuguese', 'brasil', 'brazil', 'portugal'],
-    fr: ['français', 'french', 'france'],
+    de: ['deutsch', 'german', 'deutschsprachig'],
+    es: ['español', 'spanish'],
+    pt: ['português', 'portuguese'],
+    fr: ['français', 'french'],
     it: ['lingua italiana', 'in italiano'],
     tr: ['türkçe', 'türkçe konuşan'],
     nl: ['nederlandstalig', 'in het nederlands'],

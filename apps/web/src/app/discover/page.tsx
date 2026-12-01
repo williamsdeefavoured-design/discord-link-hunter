@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Compass, Sparkles, AlertCircle, CheckCircle2, Globe2 } from 'lucide-react';
-import { DEFAULT_RESEARCH_SOURCES, getSelectableCountries } from '@discord-link-hunter/core';
+import { DEFAULT_MEMBER_RANGE, MAX_MEMBER_BOUND, DEFAULT_RESEARCH_SOURCES, getSelectableCountries } from '@discord-link-hunter/core';
 import { apiFetch } from '../../lib/api';
 
 const TOPICS = [
@@ -33,15 +33,21 @@ const LANGUAGES = [
   { id: 'nl', name: 'Dutch (nl)' },
 ];
 
-const SELECTABLE_COUNTRIES = getSelectableCountries();
+
 
 export default function DiscoverPage() {
   const router = useRouter();
+  // Region display names vary by ICU version; fill the list after hydration.
+  const [countries, setCountries] = useState<ReturnType<typeof getSelectableCountries>>([]);
+  useEffect(() => setCountries(getSelectableCountries()), []);
   const [topics, setTopics] = useState(['forex']);
   const [languages, setLanguages] = useState(['en']);
   const [targetPlatforms, setTargetPlatforms] = useState<string[]>([]);
   const [country, setCountry] = useState('all');
   const [countrySearch, setCountrySearch] = useState('');
+  const [minMembers, setMinMembers] = useState(String(DEFAULT_MEMBER_RANGE.minMembers));
+  const [maxMembers, setMaxMembers] = useState(String(DEFAULT_MEMBER_RANGE.maxMembers));
+  const [includeBroaderResults, setIncludeBroaderResults] = useState(false);
   const [depth, setDepth] = useState(10);
   const limit = depth === 5 ? 15 : depth === 10 ? 30 : 50;
   const mode = 'live' as const;
@@ -50,12 +56,12 @@ export default function DiscoverPage() {
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string; jobId?: string } | null>(null);
 
   const filteredCountries = useMemo(() => {
-    if (!countrySearch.trim()) return SELECTABLE_COUNTRIES;
+    if (!countrySearch.trim()) return countries;
     const q = countrySearch.toLowerCase().trim();
-    return SELECTABLE_COUNTRIES.filter(
+    return countries.filter(
       (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
     );
-  }, [countrySearch]);
+  }, [countries, countrySearch]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +73,7 @@ export default function DiscoverPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          topics,
+          topics, minMembers: Number(minMembers), maxMembers: Number(maxMembers), includeBroaderResults,
           targetPlatforms: targetPlatforms.length ? targetPlatforms : undefined,
           languages,
           country: country !== 'all' ? country : undefined,
@@ -94,9 +100,7 @@ export default function DiscoverPage() {
       });
 
       if (jobId) {
-        setTimeout(() => {
-          router.push(`/jobs?highlight=${jobId}`);
-        }, 1500);
+        router.push(`/jobs?highlight=${jobId}`);
       }
     } catch (err: any) {
       setStatusMessage({
@@ -117,7 +121,7 @@ export default function DiscoverPage() {
           <span>Launch Community Discovery</span>
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Choose a topic and language to prioritize. Active invites can still appear when those details are unconfirmed.
+          Results must match each selected filter. Within topics, languages or platforms, any selected option can qualify.
         </p>
       </div>
 
@@ -174,7 +178,7 @@ export default function DiscoverPage() {
               <option value="all">All Countries (Unrestricted)</option>
               {filteredCountries
                 .filter((c) => c.code !== 'all')
-                .concat(filteredCountries.some((c) => c.code === country) || country === 'all' ? [] : SELECTABLE_COUNTRIES.filter((c) => c.code === country))
+                .concat(filteredCountries.some((c) => c.code === country) || country === 'all' ? [] : countries.filter((c) => c.code === country))
                 .map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name} ({c.code})
@@ -184,7 +188,7 @@ export default function DiscoverPage() {
           </div>
           {country !== 'all' ? (
             <p className="text-[11px] text-indigo-300/90 leading-relaxed">
-              Searches prioritize {SELECTABLE_COUNTRIES.find((c) => c.code === country)?.name || country}. Active communities from other or unknown locations may also appear.
+              Only communities with explicit country evidence for {countries.find((c) => c.code === country)?.name || country} qualify.
             </p>
           ) : (
             <p className="text-[11px] text-slate-500">
@@ -195,7 +199,7 @@ export default function DiscoverPage() {
 
         <fieldset className="space-y-2">
           <legend className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Source platforms</legend>
-          <p className="text-xs text-slate-400">Leave all unchecked for unrestricted discovery. Searches cover indexed public pages, with coverage limited by each provider.</p>
+          <p className="text-xs text-slate-400">Leave all unchecked for unrestricted discovery. Searches use public indexes and can inspect public pages approved by the operator.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {DEFAULT_RESEARCH_SOURCES.filter((source) => source.enabled).map((source) => (
               <label key={source.id} className="flex items-center gap-2 text-xs text-slate-300">
@@ -211,6 +215,25 @@ export default function DiscoverPage() {
           </div>
         </fieldset>
 
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Approximate membership</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm text-slate-300">Minimum
+              <input type="number" required min={0} max={MAX_MEMBER_BOUND} step={1} value={minMembers}
+                onChange={(e) => setMinMembers(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2" />
+            </label>
+            <label className="text-sm text-slate-300">Maximum
+              <input type="number" required min={Number(minMembers)} max={MAX_MEMBER_BOUND} step={1} value={maxMembers}
+                onChange={(e) => setMaxMembers(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2" />
+            </label>
+          </div>
+          <p className="text-xs text-slate-400">Both endpoints qualify. Discord must report a member count.</p>
+        </fieldset>
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          <input type="checkbox" checked={includeBroaderResults} onChange={(e) => setIncludeBroaderResults(e.target.checked)} />
+          Save a separate list of in-range communities missing topic, language or country evidence
+        </label>
+
         {/* Budget Controls */}
         <div className="grid grid-cols-1 gap-4">
           <div className="space-y-2">
@@ -223,13 +246,13 @@ export default function DiscoverPage() {
               onChange={(e) => setDepth(Number(e.target.value))}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
             >
-              <option value={5}>5× · Up to 15 communities · ~1 minute</option>
-              <option value={10}>10× · Up to 30 communities · ~2 minutes</option>
-              <option value={20}>20× Extended · Up to 50 communities · ~4 minutes</option>
+              <option value={5}>5× · Up to 15 communities · 60-second limit</option>
+              <option value={10}>10× · Up to 30 communities · 120-second limit</option>
+              <option value={20}>20× Extended · Up to 50 communities · 240-second limit</option>
             </select>
           </div>
 
-          <p className="text-xs text-slate-400">Deeper searches try more queries across your selected sources. Jobs can finish early if the search plan is exhausted.</p>
+          <p className="text-xs text-slate-400">Depth sets upper limits for queries, verification, and runtime. Workspace quotas can reduce the available query budget. Jobs can finish early.</p>
         </div>
 
         {statusMessage && (
