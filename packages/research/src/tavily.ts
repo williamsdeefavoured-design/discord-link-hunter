@@ -1,10 +1,12 @@
 import { ProviderSearchResult, SearchProvider, SearchProviderOptions } from './types.js';
+import { retryAfterSeconds as parseRetryAfter } from '@discord-link-hunter/core';
 
 export class TavilyAdapter implements SearchProvider {
   name: 'tavily' = 'tavily';
   private apiKey: string;
   private dailyCap: number;
   private requestCount = 0;
+  private usageDate = new Date().toISOString().slice(0, 10);
   private fetchFn: typeof fetch;
 
   constructor(apiKey: string, dailyCap = 50, fetchFn: typeof fetch = fetch) {
@@ -14,10 +16,15 @@ export class TavilyAdapter implements SearchProvider {
   }
 
   isAvailable(): boolean {
-    return Boolean(this.apiKey) && this.requestCount < this.dailyCap;
+    return Boolean(this.apiKey) && this.getDailyRequestCount() < this.dailyCap;
   }
 
   getDailyRequestCount(): number {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== this.usageDate) {
+      this.usageDate = today;
+      this.requestCount = 0;
+    }
     return this.requestCount;
   }
 
@@ -26,7 +33,7 @@ export class TavilyAdapter implements SearchProvider {
       throw new Error('Tavily API key is not configured');
     }
 
-    if (this.requestCount >= this.dailyCap) {
+    if (this.getDailyRequestCount() >= this.dailyCap) {
       throw new Error(`Tavily daily cap reached (${this.dailyCap} requests)`);
     }
 
@@ -37,7 +44,8 @@ export class TavilyAdapter implements SearchProvider {
     try {
       const res = await this.fetchFn('https://api.tavily.com/search', {
         method: 'POST',
-        signal: AbortSignal.timeout(12000),
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -54,23 +62,16 @@ export class TavilyAdapter implements SearchProvider {
       const statusCode = res.status;
       const durationMs = Date.now() - start;
 
-      let retryAfterSeconds: number | undefined;
-      const retryHeader = res.headers?.get ? res.headers.get('retry-after') : undefined;
-      if (retryHeader) {
-        const parsed = parseInt(retryHeader, 10);
-        if (!isNaN(parsed)) {
-          retryAfterSeconds = parsed;
-        }
-      }
+      const retryAfterSeconds = parseRetryAfter(res.headers?.get?.('retry-after'));
 
-      if (statusCode === 401 || statusCode === 403) {
+      if ([401, 402, 403, 432, 433].includes(statusCode)) {
         return {
           provider: 'tavily',
           query,
           items: [],
           statusCode,
           durationMs,
-          error: `Tavily authentication failure (${statusCode}): invalid or forbidden credentials`,
+          error: `Tavily access or account limit (${statusCode})`,
           isPermanentError: true,
         };
       }
@@ -95,13 +96,14 @@ export class TavilyAdapter implements SearchProvider {
           statusCode,
           durationMs,
           error: `Tavily HTTP error ${statusCode}`,
+          retryAfterSeconds,
         };
       }
 
       const data = (await res.json()) as any;
       const results = Array.isArray(data.results) ? data.results : [];
 
-      const items = results.map((item: any) => ({
+      const items = results.slice(0, limit).map((item: any) => ({
         title: String(item.title || ''),
         url: String(item.url || ''),
         snippet: String(item.content || ''),
@@ -118,16 +120,16 @@ export class TavilyAdapter implements SearchProvider {
         statusCode: 200,
         durationMs,
       };
-    } catch (err: any) {
+    } catch {
+      options.signal?.throwIfAborted();
       return {
         provider: 'tavily',
         query,
         items: [],
-        statusCode: 500,
+        statusCode: 0,
         durationMs: Date.now() - start,
-        error: `Tavily network error: ${err.message || 'unknown'}`,
+        error: 'Tavily request timed out or could not connect',
       };
     }
   }
 }
-

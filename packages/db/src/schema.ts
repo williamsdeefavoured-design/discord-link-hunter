@@ -1,5 +1,6 @@
-import type { DiscoveredInvite } from '@discord-link-hunter/core';
-import { pgTable, text, varchar, integer, timestamp, jsonb, boolean, primaryKey } from 'drizzle-orm/pg-core';
+import type { DiscoveredInvite, PotentialCommunityLead, RankedInviteResult } from '@discord-link-hunter/core';
+import { sql } from 'drizzle-orm';
+import { check, pgTable, text, varchar, integer, timestamp, jsonb, boolean, primaryKey } from 'drizzle-orm/pg-core';
 
 export const communities = pgTable('communities', {
   id: varchar('id', { length: 64 }).primaryKey(),
@@ -79,11 +80,21 @@ export const searchJobs = pgTable('search_jobs', {
   country: varchar('country', { length: 8 }),
   targetPlatforms: jsonb('target_platforms').$type<string[]>(),
   minMembers: integer('min_members'),
+  maxMembers: integer('max_members'),
+  includeBroaderResults: boolean('include_broader_results'),
+  dryRunRequested: boolean('dry_run_requested'),
+  heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+  potentialLeads: jsonb('potential_leads').$type<PotentialCommunityLead[]>(),
   countryFilterNotice: text('country_filter_notice'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   startedAt: timestamp('started_at', { withTimezone: true }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
-});
+}, (t) => [
+  check(
+    'search_jobs_member_range',
+    sql`(${t.minMembers} IS NULL OR ${t.minMembers} >= 0) AND (${t.maxMembers} IS NULL OR ${t.maxMembers} >= 0) AND (${t.minMembers} IS NULL OR ${t.maxMembers} IS NULL OR ${t.minMembers} <= ${t.maxMembers})`
+  ),
+]);
 
 export const searchJobResults = pgTable('search_job_results', {
   id: text('id').primaryKey(),
@@ -95,6 +106,7 @@ export const searchJobResults = pgTable('search_job_results', {
     .references(() => invites.code, { onDelete: 'cascade' }),
   score: integer('score').notNull(),
   scoreBreakdown: jsonb('score_breakdown').$type<any>().notNull(),
+  resultSnapshot: jsonb('result_snapshot').$type<RankedInviteResult>(),
   sourceSnapshot: jsonb('source_snapshot').$type<DiscoveredInvite[]>(),
   detectedTopics: jsonb('detected_topics').$type<string[]>(),
   detectedLanguage: varchar('detected_language', { length: 8 }),
@@ -119,6 +131,11 @@ export const verificationHistory = pgTable('verification_history', {
   memberCount: integer('member_count'),
   presenceCount: integer('presence_count'),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const discoveryRequestGates = pgTable('discovery_request_gates', {
+  scope: text('scope').primaryKey(),
+  availableAt: timestamp('available_at', { withTimezone: true }).notNull(),
 });
 
 export const providerUsage = pgTable('provider_usage', {

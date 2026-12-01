@@ -16,6 +16,10 @@ describe('Discord Invite Parsing, SSRF Defenses & Verification', () => {
     expect(extractDiscordInviteCode('Visit discord.gg/delta-crypto! for details')).toBe('delta-crypto');
   });
 
+  it('extracts only complete invite codes from supported hostnames', () => {
+    expect(extractDiscordInvites('notdiscord.gg/fake https://elsewhere.example/discord.gg/false discord.gg/' + 'x'.repeat(40))).toEqual([]);
+  });
+
   it('canonicalizes invite codes into standard URL', () => {
     const res = canonicalizeDiscordInvite('https://discord.com/invite/trading101?ref=test');
     expect(res).not.toBeNull();
@@ -85,6 +89,15 @@ describe('Discord Invite Parsing, SSRF Defenses & Verification', () => {
     const verified = await verifyDiscordInvite('network-test', mockFetch as any);
     expect(verified.status).toBe('unknown');
     expect(verified.statusReason).toContain('Network error');
+  });
+
+  it.each([
+    { headers: { 'Retry-After': '1.25' }, retryAfter: 3, expected: 2 },
+    { headers: undefined, retryAfter: 2.25, expected: 3 },
+  ])('honors Discord cooldowns supplied in headers or the JSON response', async ({ headers, retryAfter, expected }) => {
+    const mockFetch = vi.fn(async () => new Response(JSON.stringify({ retry_after: retryAfter }), { status: 429, headers }));
+    const verified = await verifyDiscordInvite('rate-limit-fixture', mockFetch);
+    expect(verified).toMatchObject({ status: 'rate_limited', retryAfterSeconds: expected });
   });
 
   describe('verifyMockInvite (Mock Mode Isolation)', () => {

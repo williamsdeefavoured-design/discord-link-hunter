@@ -82,6 +82,13 @@ describe('Discovery Submission & Dry Run Verification', () => {
     expect(completed.progress.queriesExecuted).toBeGreaterThan(0);
   });
 
+  it.each([{minMembers: 5001, maxMembers: 5000}, {maxMembers: -1}, {minMembers: 8.5}, {maxMembers: 2147483648}])(
+    'rejects invalid member bounds %j', async (bounds) => {
+      const res = await app.inject({ method: 'POST', url: '/api/jobs',
+        headers: { 'x-api-key': 'dlh_dev_secret_key' }, payload: { ...bounds, dryRun: true } });
+      expect(res.statusCode).toBe(400);
+    });
+
   it('rejects invalid parameters with HTTP 400 and valid JSON error details', async () => {
     const res = await app.inject({
       method: 'POST',

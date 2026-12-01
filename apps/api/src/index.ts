@@ -44,7 +44,7 @@ async function startServer() {
   // Recover any jobs abandoned from previous server crashes before accepting new traffic
   try {
     const queue = new JobQueueManager();
-    const recovery = await queue.recoverAbandonedJobs({ olderThanMs: 30 * 60 * 1000 });
+    const recovery = await queue.recoverAbandonedJobs({});
     if (recovery.recoveredCount > 0) {
       console.log(
         `[API] Recovered ${recovery.recoveredCount} abandoned job(s) from prior crash: ${recovery.jobIds.join(', ')}`
@@ -57,6 +57,11 @@ async function startServer() {
   // Create the server only AFTER verifying
   // the database connection.
   const app = buildServer();
+  const reaper = setInterval(() => {
+    new JobQueueManager().recoverAbandonedJobs().catch(() => app.log.warn('Stale job recovery unavailable'));
+  }, 60_000);
+  reaper.unref();
+  app.addHook('onClose', async () => { clearInterval(reaper); });
 
 
 const address = await app.listen({

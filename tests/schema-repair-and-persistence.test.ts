@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import * as client from '../packages/db/src/client.js';
@@ -50,9 +52,10 @@ describe('Database Schema Repair & Bot Startup Verification', () => {
           const [legacy] = await repo.listJobs(3);
           expect(legacy.id).toBe('legacy');
           expect(legacy.params.country).toBeUndefined();
+          expect(legacy.params.maxMembers).toBeUndefined();
           expect(legacy.languageFilterNotice).toBeUndefined();
-          await repo.saveJob({ ...legacy, id: 'current', params: { ...legacy.params, country: 'FR', minMembers: 100, targetPlatforms: ['reddit'] } });
-          expect((await repo.getJob('current'))?.params).toMatchObject({ country: 'FR', minMembers: 100, targetPlatforms: ['reddit'] });
+          await repo.saveJob({ ...legacy, id: 'current', params: { ...legacy.params, country: 'FR', minMembers: 100, maxMembers: 5000, targetPlatforms: ['reddit'] } });
+          expect((await repo.getJob('current'))?.params).toMatchObject({ country: 'FR', minMembers: 100, maxMembers: 5000, targetPlatforms: ['reddit'] });
           const originalSource = 'https://reddit.com/r/markets/comments/fixture';
           const original = rankInviteResults([{
             invite: {
@@ -149,5 +152,14 @@ describe('Database Schema Repair & Bot Startup Verification', () => {
     expect(prevButton.data.disabled).toBe(true);
     expect(indicatorButton.data.label).toBe('Page 1 of 3');
     expect(nextButton.data.disabled).toBe(false);
+  });
+
+  it('enables RLS and revokes public/Supabase client privileges on discovery_request_gates in 0007', () => {
+    const migration0007 = readFileSync(
+      resolve(process.cwd(), 'packages/db/migrations/0007_job_control_and_usage.sql'),
+      'utf8'
+    );
+    expect(migration0007).toMatch(/ALTER\s+TABLE\s+(?:public\.)?discovery_request_gates\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;/i);
+    expect(migration0007).toMatch(/REVOKE\s+ALL\s+PRIVILEGES\s+ON\s+TABLE\s+(?:public\.)?discovery_request_gates\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated\s*;/i);
   });
 });

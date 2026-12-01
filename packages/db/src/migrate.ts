@@ -160,8 +160,9 @@ export async function applyMigrations(sql: postgres.Sql): Promise<void> {
 
     await tx.unsafe(await readFile(new URL('../migrations/0003_add_country_evidence.sql', import.meta.url), 'utf8'));
     await tx.unsafe(await readFile(new URL('../migrations/0004_add_result_country_timestamp.sql', import.meta.url), 'utf8'));
-
     await tx.unsafe(await readFile(new URL('../migrations/0005_persist_discovery_filters.sql', import.meta.url), 'utf8'));
+    await tx.unsafe(await readFile(new URL('../migrations/0006_strict_discovery.sql', import.meta.url), 'utf8'));
+    await tx.unsafe(await readFile(new URL('../migrations/0007_job_control_and_usage.sql', import.meta.url), 'utf8'));
 
     // Indexes for fast querying
     await tx`CREATE INDEX IF NOT EXISTS idx_invites_status ON invites(status);`;
@@ -175,12 +176,22 @@ export async function applyMigrations(sql: postgres.Sql): Promise<void> {
   });
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  runMigrations().then((res) => {
-    if (!res.success) {
-      console.error('Migration failed:', res.reason);
-      process.exitCode = 1;
-    }
-  });
-}
+const isDirectExecution =
+  Boolean(process.argv[1]) &&
+  (pathToFileURL(process.argv[1]).href === import.meta.url ||
+    process.argv[1].endsWith('migrate.ts') ||
+    process.argv[1].endsWith('migrate.js'));
 
+if (isDirectExecution) {
+  runMigrations()
+    .then((res) => {
+      if (!res.success) {
+        console.error('[Migrate] Migration failed:', res.reason);
+        process.exitCode = 1;
+      }
+    })
+    .catch((err) => {
+      console.error('[Migrate] Unexpected migration failure:', err);
+      process.exitCode = 1;
+    });
+}

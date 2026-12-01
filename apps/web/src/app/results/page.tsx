@@ -3,7 +3,9 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ShieldCheck, Download, ExternalLink, Filter, Users, Globe2, Tag, ClipboardList, Play, RefreshCw, ArrowRight, AlertCircle } from 'lucide-react';
-import { RankedInviteResult, matchesCountryFilter } from '@discord-link-hunter/core';
+import { DEFAULT_RESEARCH_SOURCES, SUPPORTED_LANGUAGES, matchesCountryFilter, type SearchJob, type PotentialCommunityLead, type RankedInviteResult } from '@discord-link-hunter/core';
+import { DiscoveryProgress } from '../../components/DiscoveryProgress';
+import { MobileResult, ResultEvidence } from '../../components/ResultEvidence';
 import { ScoreBadge } from '../../components/ScoreBadge';
 import { apiFetch } from '../../lib/api';
 
@@ -27,6 +29,7 @@ function ResultsContent() {
   const [jobMode, setJobMode] = useState<'mock' | 'live' | null>(null);
   const [jobIsSimulated, setJobIsSimulated] = useState<boolean>(false);
   const [results, setResults] = useState<RankedInviteResult[]>([]);
+  const [excludedResults, setExcludedResults] = useState<RankedInviteResult[]>([]);
   const [potentialLeads, setPotentialLeads] = useState<any[]>([]);
   const [excludedCount, setExcludedCount] = useState<number>(0);
   const [inactiveCount, setInactiveCount] = useState<number>(0);
@@ -37,7 +40,7 @@ function ResultsContent() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   // Filters
-  const [countryUnconfirmed, setCountryUnconfirmed] = useState<RankedInviteResult[]>([]);
+  const [broaderResults, setBroaderResults] = useState<RankedInviteResult[]>([]);
   const [newOnly, setNewOnly] = useState(false);
   const [minScore, setMinScore] = useState(0);
   const [statusFilter, setStatusFilter] = useState('valid');
@@ -52,11 +55,13 @@ function ResultsContent() {
           if (res.ok && res.data?.jobs && res.data.jobs.length > 0) {
             setJobId(res.data.jobs[0].id);
           } else {
-            setJobId('job-seed-demo-01');
+            setLoading(false);
+            setErrorMessage(res.error ?? 'No search jobs are available.');
           }
         })
         .catch(() => {
-          setJobId('job-seed-demo-01');
+          setLoading(false);
+          setErrorMessage('Could not load recent search jobs.');
         });
     }
   }, [jobId]);
@@ -64,53 +69,38 @@ function ResultsContent() {
   useEffect(() => {
     if (!jobId) return;
 
-    // Fetch job metadata
-    apiFetch<any>(`/api/jobs/${jobId}`)
-      .then((res) => {
-        if (res.ok && res.data) {
-          setJob(res.data);
-          setJobMode(res.data.mode);
-          setJobIsSimulated(Boolean(res.data.isSimulated || res.data.mode === 'mock'));
-        }
-      })
-      .catch(() => {});
-
-    const fetchResults = async () => {
-      setLoading(true);
-      try {
-        let url = `/api/results/${jobId}`;
-        const query = resultFilterParams(minScore, statusFilter, languageFilter, platformFilter, newOnly).toString();
-        if (query) url += `?${query}`;
-
-        const result = await apiFetch<{ results: RankedInviteResult[]; potentialLeads?: any[]; countryUnconfirmed?: RankedInviteResult[]; excludedCount?: number; inactiveCount?: number; activeStoredCount?: number }>(url);
-        if (result.ok && result.data?.results) {
-          setResults(result.data.results);
-          setCountryUnconfirmed(result.data.countryUnconfirmed ?? []);
-          setPotentialLeads(result.data.potentialLeads || []);
-          setExcludedCount(result.data.excludedCount || 0);
-          setInactiveCount(result.data.inactiveCount || 0);
-          setActiveStoredCount(result.data.activeStoredCount || 0);
-          setErrorMessage(null);
-        } else {
-          setResults([]);
-          setCountryUnconfirmed([]);
-          setPotentialLeads([]);
-          setExcludedCount(0);
-          setInactiveCount(0);
-          setActiveStoredCount(0);
-          if (!result.ok) {
-            setErrorMessage(result.error || 'Failed to load results');
-          }
-        }
-      } catch (err: any) {
-        console.error('Failed to load results:', err);
-        setErrorMessage(err.message || 'Failed to load results');
-      } finally {
-        setLoading(false);
+    let disposed = false;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    setLoading(true);
+    const refresh = async () => {
+      const query = resultFilterParams(minScore, statusFilter, languageFilter, platformFilter, newOnly);
+      const [meta, response] = await Promise.all([
+        apiFetch<SearchJob>(`/api/jobs/${jobId}`, { signal: controller.signal }),
+        apiFetch<{ results: RankedInviteResult[]; excludedResults?: RankedInviteResult[]; potentialLeads?: PotentialCommunityLead[];
+          broaderResults?: RankedInviteResult[]; countryUnconfirmed?: RankedInviteResult[];
+          excludedCount: number; inactiveCount: number; activeStoredCount: number }>(`/api/results/${jobId}?${query}`, { signal: controller.signal }),
+      ]);
+      if (disposed) return;
+      if (meta.ok && meta.data) {
+        setJob(meta.data);
+        setJobMode(meta.data.mode);
+        setJobIsSimulated(Boolean(meta.data.isSimulated || meta.data.mode === 'mock'));
       }
+      const data = response.ok ? response.data : undefined;
+      setResults(data?.results ?? []);
+      setExcludedResults(data?.excludedResults ?? meta.data?.excludedResults ?? []);
+      setBroaderResults(data?.broaderResults?.length ? data.broaderResults : data?.countryUnconfirmed ?? []);
+      setPotentialLeads(data?.potentialLeads ?? []);
+      setExcludedCount(data?.excludedCount ?? 0);
+      setInactiveCount(data?.inactiveCount ?? 0);
+      setActiveStoredCount(data?.activeStoredCount ?? 0);
+      setErrorMessage(response.error ?? meta.error ?? null);
+      setLoading(false);
+      if (meta.data && ['queued', 'running'].includes(meta.data.status)) timer = setTimeout(refresh, 2500);
     };
-
-    fetchResults();
+    void refresh();
+    return () => { disposed = true; clearTimeout(timer); controller.abort(); };
   }, [jobId, minScore, statusFilter, languageFilter, platformFilter, newOnly]);
 
   const handleExecuteLiveSearch = async () => {
@@ -138,6 +128,7 @@ function ResultsContent() {
   const jsonFilters = new URLSearchParams(csvFilters);
   csvFilters.set('format', 'csv');
   jsonFilters.set('format', 'json');
+  jsonFilters.set('metadata', 'true');
 
   return (
     <div className="space-y-6">
@@ -157,7 +148,7 @@ function ResultsContent() {
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 ⚡ LIVE DISCOVERY
               </span>
-            ) : (
+            ) : jobIsSimulated && (
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-300 border border-purple-500/30">
                 🧪 SIMULATED MOCK
               </span>
@@ -194,6 +185,19 @@ function ResultsContent() {
           ⚠️ {errorMessage}
         </div>
       )}
+
+      {job?.progress && <section aria-label="Discovery progress" className="workspace-panel p-4">
+        <DiscoveryProgress progress={job.progress} />
+        {(job.params.minMembers !== undefined || job.params.maxMembers !== undefined) && (
+          <p className="mt-2 text-sm text-slate-300">Requested membership · {job.params.minMembers ?? 0} to {job.params.maxMembers ?? 'no upper limit'}</p>
+        )}
+        {Object.keys(job.progress.rejectionCounts ?? {}).length > 0 && <details className="mt-3 text-sm text-slate-300">
+          <summary className="cursor-pointer">Why candidates were excluded</summary>
+          <p className="mt-1 text-xs text-slate-400">A candidate can have several reasons.</p>
+          <ul>{Object.entries(job.progress.rejectionCounts as Record<string, number>).map(([reason, count]) =>
+            <li key={reason}>{reason} · {count}</li>)}</ul>
+        </details>}
+      </section>}
 
       {job?.countryFilterNotice && (
         <p className="rounded-lg border border-indigo-900 bg-indigo-950/30 p-3 text-sm text-indigo-200">
@@ -340,12 +344,7 @@ function ResultsContent() {
             className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white focus:outline-none"
           >
             <option value="all">All Languages</option>
-            <option value="en">English (en)</option>
-            <option value="de">German (de)</option>
-            <option value="es">Spanish (es)</option>
-            <option value="pt">Portuguese (pt)</option>
-            <option value="fr">French (fr)</option>
-            <option value="ar">Arabic (ar)</option>
+            {SUPPORTED_LANGUAGES.map((code) => <option key={code} value={code}>{new Intl.DisplayNames(['en'], { type: 'language' }).of(code)} ({code})</option>)}
           </select>
         </div>
 
@@ -357,16 +356,7 @@ function ResultsContent() {
             className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white focus:outline-none"
           >
             <option value="all">All Sources</option>
-            <option value="reddit">Reddit</option>
-            <option value="tradingview">TradingView</option>
-            <option value="substack">Substack</option>
-            <option value="patreon">Patreon</option>
-            <option value="x_twitter">X (Twitter)</option>
-            <option value="medium">Medium</option>
-            <option value="quora">Quora</option>
-            <option value="stocktwits">Stocktwits</option>
-            <option value="trading_blogs">Trading Blogs</option>
-            <option value="trading_forums">Trading Forums</option>
+            {DEFAULT_RESEARCH_SOURCES.filter((s) => s.enabled).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
       </div>
@@ -385,25 +375,46 @@ function ResultsContent() {
         New to me (compares with earlier searches in this workspace)
       </label>
 
-      {!loading && countryUnconfirmed.length > 0 && (
-        <section className="workspace-panel p-4 space-y-2">
-          <h2 className="font-semibold text-slate-100">Country unconfirmed</h2>
-          <p className="text-xs text-slate-400">Active invites match the topic and language. The server’s country is unknown.</p>
+      {!loading && broaderResults.length > 0 && (
+        <details className="workspace-panel p-4 space-y-2">
+          <summary className="cursor-pointer font-semibold text-slate-100">Broader results ({broaderResults.length})</summary>
           <ul className="space-y-1 text-sm">
-            {countryUnconfirmed.map(({ invite }) => (
+            {broaderResults.map(({ invite, matchReasons }) => (
               <li key={invite.code}>
                 <a className="text-sky-300" href={invite.canonicalUrl} target="_blank" rel="noopener noreferrer">
                   {invite.community?.name ?? invite.code}
                 </a>
+                <span className="ml-2 text-xs text-slate-400">{matchReasons?.join(' · ') || 'Missing requested evidence'}</span>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
+      )}
+
+      {!loading && excludedResults.length > 0 && (
+        <details className="workspace-panel p-4 space-y-2">
+          <summary className="cursor-pointer font-semibold text-amber-300">Other Communities — Relevance Not Verified ({excludedResults.length})</summary>
+          <ul className="space-y-1 text-sm">
+            {excludedResults.map((res, idx) => (
+              <li key={res.invite.code || idx}>
+                <a className="text-sky-300" href={res.invite.canonicalUrl} target="_blank" rel="noopener noreferrer">
+                  {res.invite.community?.name ?? res.invite.code}
+                </a>
+                <span className="ml-2 text-xs text-slate-400">
+                  Lang: {res.detectedLanguage?.toUpperCase() || 'UNKNOWN'}
+                  {res.invite.community?.approximateMemberCount ? ` · ${res.invite.community.approximateMemberCount.toLocaleString()} members` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {/* Results Table */}
       {loading ? (
         <div className="p-12 text-center text-slate-500 text-sm">Loading results...</div>
+      ) : (job?.status === 'running' || job?.status === 'queued') && !results.length ? (
+        <p className="workspace-panel p-4 text-sm text-slate-300">Discovery is {job.status}. Results will appear here when the job finishes.</p>
       ) : results.length === 0 ? (
         <div className="workspace-panel px-6 py-12 md:py-16 text-center space-y-3">
           <div className="workspace-kicker">No active matches in this view</div>
@@ -429,7 +440,11 @@ function ResultsContent() {
           <p className="text-[11px] text-[#8494a8]">Inactive invitations are diagnostic records, not usable recommendations.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/30">
+        <>
+        <div className="space-y-3 md:hidden" aria-label="Community result cards">
+          {results.map((r) => <MobileResult key={r.invite.code} result={r} simulated={Boolean(r.isSimulated || jobIsSimulated)} />)}
+        </div>
+        <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/30">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold">
               <tr>
@@ -481,13 +496,14 @@ function ResultsContent() {
                           <a className="block text-sky-300" href={countryEvidence.sourceUrl} target="_blank" rel="noopener noreferrer">Country evidence source</a>
                         )}
                       </details>
+                      <ResultEvidence result={res} />
                       {res.scoreBreakdown.preferenceMatch === false && res.invite.status === 'valid' && (
                         <div className="space-y-1 text-xs text-amber-300">
                           <p>Broader result</p>
-                          {job?.params?.topics?.length > 0 && (
+                          {job?.params?.topics && job.params.topics.length > 0 && (
                             <p>Topic: {res.detectedTopics.length === 0 ? 'Unknown' : res.detectedTopics.some((topic) => job.params.topics.includes(topic)) ? 'Selected topic found' : 'Different topic found'}{res.detectedTopics.length > 0 && ` (${res.detectedTopics.join(', ')})`}</p>
                           )}
-                          {job?.params?.languages?.length > 0 && (
+                          {job?.params?.languages && job.params.languages.length > 0 && (
                             <p>Language: {res.detectedLanguage === 'unknown' ? 'Unknown' : `${job.params.languages.includes(res.detectedLanguage) ? 'Matches' : 'Differs'} (${res.detectedLanguage.toUpperCase()})`}</p>
                           )}
                           {job?.params?.country && job.params.country.toLowerCase() !== 'all' && (
@@ -609,6 +625,7 @@ function ResultsContent() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {/* Potential Community Leads Section (Without Confirmed Discord Invites) */}
@@ -625,13 +642,18 @@ function ResultsContent() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/20">
+          <ul className="space-y-2 md:hidden">{potentialLeads.map((lead) => (
+            <li key={lead.id} className="workspace-panel break-words p-3 text-sm">
+              <a href={lead.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-cyan-300">{lead.title || lead.sourceDomain}</a>
+              <p className="text-xs text-slate-400">{lead.sourcePlatformName} · {lead.reason}</p>
+            </li>))}</ul>
+          <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/20">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-950/60 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold">
                 <tr>
                   <th className="py-2.5 px-4">Platform</th>
                   <th className="py-2.5 px-4">Discussion Title / Lead</th>
-                  <th className="py-2.5 px-4">Topic / Lang</th>
+                  <th className="py-2.5 px-4">Query topic / language</th>
                   <th className="py-2.5 px-4">Status & Reason</th>
                   <th className="py-2.5 px-4 text-right">Inspect Source</th>
                 </tr>

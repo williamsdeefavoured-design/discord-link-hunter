@@ -194,12 +194,12 @@ it('widens a regional search and keeps unconfirmed matches separate', async () =
     queryPlanner: new QueryPlanner(1),
     verifyInviteFn: async (code) => invite(code, 'Welcome to our stock market discussion. ' +
       (code === 'france' ? 'We are based in France.' : '')),
-  }).executeJob({ topics: ['stocks'], languages: ['en'], country: 'FR', limit: 1, depth: 1 }, (progress) => {
+  }).executeJob({ topics: ['stocks'], languages: ['en'], country: 'FR', includeBroaderResults: true, limit: 1, depth: 1 }, (progress) => {
     if (progress.stage) stages.push(progress.stage);
   });
   expect(search).toHaveBeenCalledTimes(2);
   expect(output.results.map(({ invite }) => invite.code)).toEqual(['france']);
-  expect(output.progress.countryUnconfirmed?.map(({ invite }) => invite.code)).toEqual(['unknown']);
+  expect(output.progress.broaderResults?.map(({ invite }) => invite.code)).toEqual(['unknown']);
   expect([...new Set(stages)]).toEqual(['searching', 'widening', 'verifying', 'saving']);
 });
 
@@ -215,8 +215,9 @@ it('retains working invites in broad discovery when strict preferences would hid
     includeBroadMatches: true,
     verifyInviteFn: async (code) => invite(code, 'Welcome to our stock market discussion.'),
   }).executeJob({ topics: ['forex'], languages: ['en'], country: 'FR', limit: 1, depth: 1 });
-  expect(output.results.map(({ invite }) => invite.code)).toEqual(['broad-match']);
-  expect(output.results[0].scoreBreakdown.preferenceMatch).toBe(false);
+  expect(output.results).toEqual([]);
+  expect(output.progress.broaderResults?.map(({ invite }) => invite.code)).toEqual(['broad-match']);
+  expect(output.progress.broaderResults?.[0].scoreBreakdown.preferenceMatch).toBe(false);
   expect(output.progress).toMatchObject({ qualifiedCommunities: 0, broadMatchesShown: 1 });
 });
 
@@ -230,23 +231,44 @@ it.each([[5, 36], [10, 60], [20, 96]])('plans up to %i× discovery with the expa
   expect(search).not.toHaveBeenCalled();
 });
 
-it('keeps exact then broader active results, rejects unrelated guilds, and caps provider calls', async () => {
+it('keeps exact then broader active results, separates expired/unrelated guilds, and caps provider calls', async () => {
   const search = vi.fn(async (query: string) => ({
     provider: 'tavily' as const, query, statusCode: 200, durationMs: 1,
-    items: [{ url: 'https://reddit.com/r/markets/comments/public', title: 'Market communities', snippet: '',
-      pageContent: 'https://discord.gg/broad https://discord.gg/exact https://discord.gg/game https://discord.gg/expired' }],
+    items: [{
+      url: 'https://reddit.com/r/markets/comments/public',
+      title: 'Market communities',
+      snippet: '',
+      pageContent: 'https://discord.gg/broad https://discord.gg/exact https://discord.gg/game https://discord.gg/expired',
+    }],
   }));
   const output = await new SearchOrchestrator({
     primaryProvider: { name: 'tavily', search, isAvailable: () => true, getDailyRequestCount: () => 0 },
-    includeBroadMatches: true, timedMaxRequests: 1,
+    includeBroadMatches: true,
+    timedMaxRequests: 1,
     verifyInviteFn: async (code) => ({
-      ...invite(code, code === 'game' ? 'Welcome to our anime and gaming community' : code === 'broad'
-        ? 'Welcome to our stock market discussion' : 'Welcome to our forex currency trading community'),
+      ...invite(
+        code,
+        code === 'game'
+          ? 'Welcome to our anime and gaming community'
+          : code === 'broad'
+            ? 'Welcome to our stock market discussion'
+            : 'Welcome to our forex currency trading community'
+      ),
       status: code === 'expired' ? 'expired_or_revoked' : 'valid',
     }),
-  }).executeJob({ topics: ['forex'], languages: ['en'], targetPlatforms: ['reddit'], limit: 10, depth: 5 });
+  }).executeJob({
+    topics: ['forex'],
+    languages: ['en'],
+    targetPlatforms: ['reddit'],
+    includeBroaderResults: true,
+    limit: 10,
+    depth: 5,
+  });
+
   expect(search).toHaveBeenCalledTimes(1);
-  expect(output.results.map(({ invite }) => invite.code)).toEqual(['exact', 'broad', 'expired']);
-  expect(output.results.slice(0, 2).map(({ scoreBreakdown }) => scoreBreakdown.preferenceMatch)).toEqual([true, false]);
-  expect(output.results[1].sources[0].sourceUrl).toBe('https://reddit.com/r/markets/comments/public');
+  expect(output.results.map(({ invite }) => invite.code)).toEqual(['exact']);
+  expect(output.results[0].scoreBreakdown.preferenceMatch).toBe(true);
+  expect(output.progress.broaderResults?.map(({ invite }) => invite.code)).toEqual(['broad']);
+  expect(output.progress.broaderResults?.[0].scoreBreakdown.preferenceMatch).toBe(false);
+  expect(output.progress.broaderResults?.[0].sources[0].sourceUrl).toBe('https://reddit.com/r/markets/comments/public');
 });
